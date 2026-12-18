@@ -41,6 +41,8 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Pictures never move** — every object further than 5 coordinates is drawn as a fixed crossed picture card. It does not turn with the camera and does not change as you walk; only fog fades it.
 
+**Grass cache** — grass lives in 16 m tiles. A tile is built once, never rebuilt, and is discarded only when it falls outside 3 tiles (48 m) of the player. New tiles are built centre-outwards, 6 per frame, so walking never reshuffles what is already on screen.
+
 **Grass** — visible out to ~60 m as static pictures; only the blades inside 5 coordinates of the player have wind animation. Grass is never solid and never usable.
 
 **Render cone** — nothing is drawn outside **1.5× the horizontal field of view**, equally to the left and right of where the camera looks. Pictures and grass are culled in the vertex shader (collapsed to zero size before rasterising); the real 3D objects near you are hidden on the CPU by the same angle. The ground, road and sky always draw.

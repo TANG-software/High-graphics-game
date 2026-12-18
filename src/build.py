@@ -144,7 +144,7 @@ HEAD = """<!doctype html>
   <b>F</b> measure &nbsp;·&nbsp; <b>F3</b> stats
 </div>
 
-<div id="stamp">build v11 · 18 Dec 2026</div>
+<div id="stamp">build v12 · 18 Dec 2026</div>
 <div id="place"></div>
 <div id="loading">Building the forest…</div>
 

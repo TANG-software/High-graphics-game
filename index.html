@@ -139,7 +139,7 @@
   <b>F</b> measure &nbsp;·&nbsp; <b>F3</b> stats
 </div>
 
-<div id="stamp">build v11 · 18 Dec 2026</div>
+<div id="stamp">build v12 · 18 Dec 2026</div>
 <div id="place"></div>
 <div id="loading">Building the forest…</div>
 
@@ -54645,8 +54645,8 @@ function firBranchTex(seed){
       const ang=0.55+rnd()*0.32;
       const tx=x+Math.cos(ang)*L*0.95, ty=cy+sd*Math.sin(ang)*L;
       const gr=g.createLinearGradient(x,cy,tx,ty);
-      gr.addColorStop(0,'#1b4a27');
-      gr.addColorStop(1,'hsl('+(94+rnd()*28)+',56%,'+(26+rnd()*18)+'%)');
+      gr.addColorStop(0,'#2c6a35');
+      gr.addColorStop(1,'hsl('+(96+rnd()*26)+',58%,'+(38+rnd()*20)+'%)');
       g.strokeStyle=gr;
       g.lineWidth=2.6+rnd()*1.7;
       g.beginPath();g.moveTo(x,cy);g.lineTo(tx,ty);g.stroke();
@@ -54668,7 +54668,7 @@ function firGeo(seed,whorls,branches){
       const ang=i/branches*TAU+w*0.95+rnd()*0.25;
       const ca=Math.cos(ang), sa=Math.sin(ang);
       const droop=len*0.40;
-      const px=-sa*0.115, pz=ca*0.115;
+      const px=-sa*0.165, pz=ca*0.165;
       const x0=ca*0.035, z0=sa*0.035;
       const x1=ca*len, z1=sa*len;
       const base=pos.length/3;
@@ -54722,17 +54722,35 @@ for(const t of trees){
   if(t.type===0)nBroad++;else if(t.type===1)nPine++;else nBush++;
 }
 
-const trunkGeo3=new T.CylinderGeometry(0.075,0.20,1,5,1);
+const trunkGeo3=new T.CylinderGeometry(0.10,0.26,1,5,1);
 trunkGeo3.translate(0,0.5,0);
 const trunkMat3=new T.MeshStandardMaterial({color:0x6a5038,roughness:0.95,metalness:0.0,map:texWood});
 
 const leafMat3=new T.MeshStandardMaterial({map:texLeafA,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0});
 const leafMat3b=new T.MeshStandardMaterial({map:texLeafB,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0});
 const leafMat3c=new T.MeshStandardMaterial({map:texLeafC,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0});
-const firMat3=new T.MeshStandardMaterial({map:texFirBranch,alphaTest:0.40,side:T.DoubleSide,roughness:0.94,metalness:0.0});
+const firMat3=new T.MeshStandardMaterial({map:ctex(picPine,1,1),alphaTest:0.42,side:T.DoubleSide,roughness:0.94,metalness:0.0});
 
 const canopyGeos=[canopyGeo(11,7),canopyGeo(23,7),canopyGeo(37,7)];
-const firGeos=[firGeo(5,6,4),firGeo(9,5,4)];
+function ringCardsGeo(n){
+  const pos=[],uv=[],idx=[];
+  for(let k=0;k<n;k++){
+    const a=k/n*Math.PI;
+    const dx=Math.cos(a)*0.5, dz=Math.sin(a)*0.5;
+    const b=k*4;
+    pos.push(-dx,-0.5,-dz,  dx,-0.5,dz,  dx,0.5,dz,  -dx,0.5,-dz);
+    uv.push(0,0, 1,0, 1,1, 0,1);
+    idx.push(b,b+1,b+2, b,b+2,b+3);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+const firRingGeo=ringCardsGeo(4);
+const firGeos=[firRingGeo,firRingGeo];
 
 const trunkMesh3=new T.InstancedMesh(trunkGeo3,trunkMat3,trees.length);
 const leafMeshes3=[
@@ -54849,8 +54867,8 @@ function buildTrees(density){
     if(isPine){
       const k=(hash2(t.x|0,t.y|0,41)*2)|0;
       const mesh=firMeshes[k];
-      const rad=t.r*0.55+1.2;
-      dummy.position.set(t.x,gy,t.y);
+      const rad=hgt*0.62;
+      dummy.position.set(t.x,gy+hgt*0.5,t.y);
       dummy.rotation.set(0,ry,0);
       dummy.scale.set(rad,hgt,rad);
       dummy.updateMatrix();
@@ -55138,52 +55156,90 @@ grassMat.onBeforeCompile=function(sh){
   grassShader=sh;
 };
 grassMat.customProgramCacheKey=function(){return 'grasswind';};
-const grassMesh=new T.InstancedMesh(grassGeo,grassMat,GRASS_N*GRASS_N);
+const GRASS_CHUNK=16;                       // metres per cached tile
+const GRASS_STEP=0.62;                      // blade spacing inside a tile
+const GRASS_LOAD_R=3;                       // tiles kept around the player (+-48 m)
+const GRASS_PER=Math.floor(GRASS_CHUNK/GRASS_STEP);
+const grassChunks=new Map();
+const grassQueue=[];
 let grassStep=1;
-grassMesh.receiveShadow=true;
-grassMesh.frustumCulled=false;
-scene.add(grassMesh);
-let grassOrigin={x:-99999,z:-99999};
-function updateGrass(px,pz){
-  /* snap the field to the world grid so blades never slide with the player */
-  const sx=Math.floor(px/GRASS_SPACING)*GRASS_SPACING;
-  const sz=Math.floor(pz/GRASS_SPACING)*GRASS_SPACING;
-  if(sx===grassOrigin.x&&sz===grassOrigin.z)return;
-  grassOrigin.x=sx;grassOrigin.z=sz;
-  const half=GRASS_N/2;
+
+function grassTileMasked(x,z){
+  if(maskAt(roadMask,x/U,z/U)) return true;
+  if(Math.hypot(x-SX,z-SY)<142) return true;
+  for(let i=0;i<villages.length;i++){
+    const v=villages[i];
+    if(Math.hypot(x-v.x,z-v.y)<v.r*0.42) return true;
+  }
+  return false;
+}
+
+function buildGrassTile(cx,cz){
+  const cap=GRASS_PER*GRASS_PER;
+  const mesh=new T.InstancedMesh(grassGeo,grassMat,cap);
+  mesh.frustumCulled=false;
+  mesh.receiveShadow=true;
+  const x0=cx*GRASS_CHUNK, z0=cz*GRASS_CHUNK;
   let i=0;
-  for(let a=0;a<GRASS_N;a+=grassStep){
-    for(let b=0;b<GRASS_N;b+=grassStep){
-      const cx=sx+(a-half)*GRASS_SPACING;
-      const cz=sz+(b-half)*GRASS_SPACING;
-      const h1=hash2(Math.round(cx*4),Math.round(cz*4),911);
-      const h2=hash2(Math.round(cx*4),Math.round(cz*4),913);
-      const ox=cx+(h1-0.5)*GRASS_SPACING*1.5;
-      const oz=cz+(h2-0.5)*GRASS_SPACING*1.5;
-      let onRoad=maskAt(roadMask,ox/U,oz/U);
-      if(!onRoad){
-        if(Math.hypot(ox-SX,oz-SY)<142) onRoad=true;
-        else for(let vi=0;vi<villages.length;vi++){
-          const vv=villages[vi];
-          if(Math.hypot(ox-vv.x,oz-vv.y)<vv.r*0.42){onRoad=true;break;}
-        }
-      }
-      const dEdge=Math.hypot(a-half,b-half)/half;
-      const fade=1-smoothstep(0.62,1.0,dEdge);
-      const sc=onRoad?0.0001:(0.50+h1*0.42)*(0.85+h2*0.35)*fade;
+  for(let a=0;a<GRASS_PER;a+=grassStep){
+    for(let b=0;b<GRASS_PER;b+=grassStep){
+      const wx=x0+a*GRASS_STEP;
+      const wz=z0+b*GRASS_STEP;
+      const h1=hash2(Math.round(wx*8),Math.round(wz*8),911);
+      const h2=hash2(Math.round(wx*8),Math.round(wz*8),913);
+      const ox=wx+(h1-0.5)*GRASS_STEP*1.4;
+      const oz=wz+(h2-0.5)*GRASS_STEP*1.4;
+      if(grassTileMasked(ox,oz)) continue;
+      const sc=(0.55+h1*0.45)*(0.85+h2*0.35);
       dummy.position.set(ox,groundH(ox,oz)-0.05,oz);
       dummy.rotation.set(0,h2*TAU,0);
       dummy.scale.set(sc,sc,sc);
       dummy.updateMatrix();
-      grassMesh.setMatrixAt(i,dummy.matrix);
-      col.setHSL(0.20+h1*0.07,0.30+h2*0.18,0.52+h1*0.22);
-      grassMesh.setColorAt(i,col);
+      mesh.setMatrixAt(i,dummy.matrix);
+      col.setHSL(0.20+h1*0.07,0.30+h2*0.18,0.50+h1*0.22);
+      mesh.setColorAt(i,col);
       i++;
     }
   }
-  grassMesh.count=i;
-  grassMesh.instanceMatrix.needsUpdate=true;
-  if(grassMesh.instanceColor)grassMesh.instanceColor.needsUpdate=true;
+  mesh.count=i;
+  mesh.instanceMatrix.needsUpdate=true;
+  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  scene.add(mesh);
+  return mesh;
+}
+
+function updateGrass(px,pz,immediate){
+  const cx=Math.floor(px/GRASS_CHUNK);
+  const cz=Math.floor(pz/GRASS_CHUNK);
+  /* unload anything past the limit */
+  grassChunks.forEach(function(mesh,key){
+    const parts=key.split(',');
+    const kx=+parts[0], kz=+parts[1];
+    if(Math.abs(kx-cx)>GRASS_LOAD_R+1||Math.abs(kz-cz)>GRASS_LOAD_R+1){
+      scene.remove(mesh);
+      mesh.dispose();
+      grassChunks.delete(key);
+    }
+  });
+  /* queue missing tiles from the centre outwards so the ground under you fills first */
+  for(let r=0;r<=GRASS_LOAD_R;r++){
+    for(let dz=-r;dz<=r;dz++){
+      for(let dx=-r;dx<=r;dx++){
+        if(Math.max(Math.abs(dx),Math.abs(dz))!==r) continue;
+        const k=(cx+dx)+','+(cz+dz);
+        if(!grassChunks.has(k)&&grassQueue.indexOf(k)<0) grassQueue.push(k);
+      }
+    }
+  }
+  let built=0;
+  const budget=immediate?9999:6;
+  while(grassQueue.length&&built<budget){
+    const k=grassQueue.shift();
+    if(grassChunks.has(k)) continue;
+    const parts=k.split(',');
+    grassChunks.set(k,buildGrassTile(+parts[0],+parts[1]));
+    built++;
+  }
 }
 
 /* village ground */
@@ -56654,7 +56710,6 @@ function applySettings(){
     buildTrees(q.trees);
   }
   grassStep=q.grassStep;
-  grassOrigin.x=-99999;grassOrigin.z=-99999;
   updateGrass(player.x,player.z);
 
   /* animation + controls */
@@ -56955,7 +57010,7 @@ function camBlocked(px,py,pz){
 }
 
 /* first frame prep */
-updateGrass(player.x,player.z);
+updateGrass(player.x,player.z,true);
 document.getElementById('loading').style.opacity='0';
 setTimeout(()=>{const l=document.getElementById('loading');if(l)l.style.display='none';},900);
 setTimeout(()=>{
@@ -56968,7 +57023,9 @@ window.__KCC={player,camera,scene,renderer,player3,trees:trees,
   pushOut:pushOut,nearestSolid:nearestSolid,distUpdate:distUpdate,
   toggleInventory:toggleInventory,toggleMeasure:toggleMeasure,toggleDebug:toggleDebug,
   get solids(){return solidCount;},get steps(){return stepCount;},
-  get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},CULL_UNI:CULL_UNI,
+  get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},
+  fillGrass:function(){updateGrass(player.x,player.z,true);},
+  get grass(){let n=0,t=0;grassChunks.forEach(m=>{n++;t+=m.count;});return {tiles:n,tufts:t,queue:grassQueue.length};},CULL_UNI:CULL_UNI,
   get lodObjs(){return LOD_OBJS.length;},lodQuery:lodQuery,lodGrid:lodGrid,updateLOD:updateLOD,
   get measure(){return measure;},
   setCam:function(y,p,d){camYaw=y;camPitch=p;camDistTarget=d;camDist=d;snapCam=true;},
