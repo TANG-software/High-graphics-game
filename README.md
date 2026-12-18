@@ -35,6 +35,10 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Inventory** — 40 slots filled by item *size*, not count: size 1 = 1 slot … size 4 = 4 slots in one row. Each item carries an internal ID string (`IT_STONE_01`, `IT_LOG_02`, …) that is never shown in the interface.
 
+**Pictures never move** — every object further than 5 coordinates is drawn as a fixed crossed picture card. It does not turn with the camera and does not change as you walk; only fog fades it.
+
+**Grass** — visible out to ~60 m as static pictures; only the blades inside 5 coordinates of the player have wind animation. Grass is never solid and never usable.
+
 **Render cone** — nothing is drawn outside **1.5× the horizontal field of view**, equally to the left and right of where the camera looks. Pictures and grass are culled in the vertex shader (collapsed to zero size before rasterising); the real 3D objects near you are hidden on the CPU by the same angle. The ground, road and sky always draw.
 
 **Distance system** — the world is split into 120 m chunks, each with a live distance and tier (near / mid / in-draw / culled), plus a marker-based measuring tool.

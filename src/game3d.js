@@ -285,7 +285,11 @@ const skyMat=new T.ShaderMaterial({
   ].join('\n')
 });
 const sky=new T.Mesh(new T.SphereGeometry(2200,32,20),skyMat);
+sky.frustumCulled=false;
 scene.add(sky);
+function fitSky(){
+  sky.scale.setScalar((camera.far*0.86)/2200);
+}
 
 /* --- environment (subtle, real-world reflections) --- */
 function envCanvas(){
@@ -488,24 +492,24 @@ function faceTex(){
     g.translate(cx,cy);
     g.scale(mirror,1);
     g.fillStyle='#f2ece6';
-    g.beginPath();g.ellipse(0,0,20,10.5,0,0,TAU);g.fill();
+    g.beginPath();g.ellipse(0,0,15.5,8.6,0,0,TAU);g.fill();
     g.strokeStyle='rgba(120,90,80,0.55)';g.lineWidth=2;
-    g.beginPath();g.ellipse(0,0,20,10.5,0,0,TAU);g.stroke();
+    g.beginPath();g.ellipse(0,0,15.5,8.6,0,0,TAU);g.stroke();
     g.fillStyle='#6b4a2e';
-    g.beginPath();g.arc(0,0,8.4,0,TAU);g.fill();
+    g.beginPath();g.arc(0,0,6.6,0,TAU);g.fill();
     g.fillStyle='#2a1d13';
-    g.beginPath();g.arc(0,0,4.6,0,TAU);g.fill();
+    g.beginPath();g.arc(0,0,3.4,0,TAU);g.fill();
     g.fillStyle='#0a0a0c';
     g.beginPath();g.arc(0,0,2.2,0,TAU);g.fill();
     g.fillStyle='rgba(255,255,255,0.85)';
     g.beginPath();g.arc(-2.6,-2.8,1.9,0,TAU);g.fill();
     /* upper lid shadow */
     g.fillStyle='rgba(70,45,35,0.35)';
-    g.beginPath();g.ellipse(0,-7,20,5.6,0,Math.PI,TAU);g.fill();
+    g.beginPath();g.ellipse(0,-5.6,15.5,4.4,0,Math.PI,TAU);g.fill();
     g.restore();
   }
-  eye(fx-30,H*0.443,1);
-  eye(fx+30,H*0.443,-1);
+  eye(fx-25,H*0.443,1);
+  eye(fx+25,H*0.443,-1);
 
   /* nose shading */
   g.fillStyle='rgba(150,100,80,0.28)';
@@ -515,11 +519,11 @@ function faceTex(){
 
   /* lips */
   g.fillStyle='#a9615a';
-  g.beginPath();g.ellipse(fx,H*0.585,15,4.4,0,0,TAU);g.fill();
+  g.beginPath();g.ellipse(fx,H*0.585,11.5,3.6,0,0,TAU);g.fill();
   g.fillStyle='#8e4b45';
-  g.beginPath();g.ellipse(fx,H*0.598,13,3.6,0,0,TAU);g.fill();
+  g.beginPath();g.ellipse(fx,H*0.598,10,3.0,0,0,TAU);g.fill();
   g.strokeStyle='rgba(90,45,40,0.5)';g.lineWidth=1.6;
-  g.beginPath();g.moveTo(fx-14,H*0.592);g.quadraticCurveTo(fx,H*0.599,fx+14,H*0.592);g.stroke();
+  g.beginPath();g.moveTo(fx-11,H*0.592);g.quadraticCurveTo(fx,H*0.599,fx+11,H*0.592);g.stroke();
 
   /* chin shadow */
   g.fillStyle='rgba(150,100,80,0.16)';
@@ -746,7 +750,7 @@ function treePicture(seed,pine){
       const halfW=t*W*0.44+5;
       const x=W/2+(rnd()-0.5)*2*halfW;
       const sh=0.55+rnd()*0.45;
-      g.strokeStyle='rgb('+((52*sh)|0)+','+((96*sh)|0)+','+((58*sh)|0)+')';
+      g.strokeStyle='rgb('+((78*sh)|0)+','+((126*sh)|0)+','+((76*sh)|0)+')';
       g.lineWidth=1.2+rnd()*1.6;
       g.beginPath();g.moveTo(x,y);g.lineTo(x+(rnd()-0.5)*10,y+8+rnd()*16);g.stroke();
     }
@@ -875,24 +879,39 @@ function updateCullAngle(){
 }
 
 /* ---------- billboard material: the picture always faces you ---------- */
+function pictureGeo(){
+  const pos=[],uv=[],idx=[];
+  for(let k=0;k<2;k++){
+    const a=k*Math.PI/2;
+    const dx=Math.cos(a)*0.5, dz=Math.sin(a)*0.5;
+    const b=k*4;
+    pos.push(-dx,-0.5,-dz,  dx,-0.5,dz,  dx,0.5,dz,  -dx,0.5,-dz);
+    uv.push(0,0, 1,0, 1,1, 0,1);
+    idx.push(b,b+1,b+2, b,b+2,b+3);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+const PIC_GEO=pictureGeo();
 function billboardMat(tex){
+  /* a fixed picture: it never turns with the camera, it only fades with fog */
   const m=new T.MeshBasicMaterial({map:tex,alphaTest:0.44,side:T.DoubleSide,fog:true});
   m.onBeforeCompile=function(sh){
     sh.uniforms.uCull=CULL_UNI;
-    sh.vertexShader='uniform float uCull;\n'+sh.vertexShader.replace('#include <project_vertex>',[
-      'vec4 mvPosition = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0);',
-      'float bsx = length(instanceMatrix[0].xyz);',
-      'float bsy = length(instanceMatrix[1].xyz);',
-      'mvPosition.xy += position.xy * vec2(bsx, bsy);',
-      'float bang = abs(atan(mvPosition.x, -mvPosition.z));',
-      'gl_Position = (bang > uCull) ? vec4(2.0,2.0,2.0,1.0) : projectionMatrix * mvPosition;'
-    ].join('\n'));
+    sh.vertexShader='uniform float uCull;\n'+sh.vertexShader.replace('#include <project_vertex>',
+      ['#include <project_vertex>',
+       'if(abs(atan(mvPosition.x, -mvPosition.z)) > uCull) gl_Position = vec4(2.0,2.0,2.0,1.0);'
+      ].join('\n'));
   };
-  m.customProgramCacheKey=function(){return 'bbpic';};
+  m.customProgramCacheKey=function(){return 'piccull';};
   return m;
 }
 function pictureMesh(tex,cap){
-  const m=new T.InstancedMesh(new T.PlaneGeometry(1,1),billboardMat(tex),Math.max(1,cap));
+  const m=new T.InstancedMesh(PIC_GEO,billboardMat(tex),Math.max(1,cap));
   m.frustumCulled=false;
   m.castShadow=false;
   m.receiveShadow=false;
@@ -1015,8 +1034,8 @@ function buildFarTrees(density){
       h=8+t.r*0.80; w=h*0.667;
       lodDummy.position.set(t.x,gy+h*0.5,t.y);
     }
-    lodDummy.rotation.set(0,0,0);
-    lodDummy.scale.set(w,h,1);
+    lodDummy.rotation.set(0,hash2(t.x|0,t.y|0,91)*Math.PI,0);
+    lodDummy.scale.set(w,h,w);
     lodDummy.updateMatrix();
     mesh.setMatrixAt(idx,lodDummy.matrix);
     t._far={mesh:mesh,idx:idx,m:lodDummy.matrix.clone()};
@@ -1042,8 +1061,8 @@ buildFarTrees(1);
     const gy=groundH(h.x,h.y);
     const hh=h.s*3.0*2.5, w=hh;
     lodDummy.position.set(h.x,gy+hh*0.5,h.y);
-    lodDummy.rotation.set(0,0,0);
-    lodDummy.scale.set(w,hh,1);
+    lodDummy.rotation.set(0,hash2(h.x|0,h.y|0,93)*Math.PI,0);
+    lodDummy.scale.set(w,hh,w);
     lodDummy.updateMatrix();
     farHut.setMatrixAt(i,lodDummy.matrix);
     h._far={mesh:farHut,idx:i,m:lodDummy.matrix.clone()};
@@ -1059,7 +1078,8 @@ buildFarTrees(1);
     const gy=groundH(s.x,s.y);
     const hh=3.2+s.r*0.06+s.h*2.2;
     lodDummy.position.set(s.x,gy+hh*0.5,s.y);
-    lodDummy.scale.set(hh*0.62,hh,1);
+    lodDummy.rotation.set(0,hash2(s.x|0,s.y|0,95)*Math.PI,0);
+    lodDummy.scale.set(hh*0.62,hh,hh*0.62);
     lodDummy.updateMatrix();
     farStone.setMatrixAt(i,lodDummy.matrix);
     const f={mesh:farStone,idx:i,m:lodDummy.matrix.clone()};
@@ -1073,7 +1093,8 @@ buildFarTrees(1);
   for(const l of lanterns){
     const gy=groundH(l.x,l.y);
     lodDummy.position.set(l.x,gy+1.9,l.y);
-    lodDummy.scale.set(3.8*0.43,3.8,1);
+    lodDummy.rotation.set(0,hash2(l.x|0,l.y|0,97)*Math.PI,0);
+    lodDummy.scale.set(3.8*0.43,3.8,3.8*0.43);
     lodDummy.updateMatrix();
     farLantern.setMatrixAt(i,lodDummy.matrix);
     const f={mesh:farLantern,idx:i,m:lodDummy.matrix.clone()};
@@ -1089,7 +1110,8 @@ function lodRegisterCrates(list){
     const gy=groundH(c.x,c.z);
     lodDummy.position.set(c.x,gy+0.65,c.z);
     lodDummy.rotation.set(0,0,0);
-    lodDummy.scale.set(1.5,1.4,1);
+    lodDummy.rotation.set(0,hash2(c.x|0,c.z|0,99)*Math.PI,0);
+    lodDummy.scale.set(1.5,1.4,1.5);
     lodDummy.updateMatrix();
     mesh.setMatrixAt(i,lodDummy.matrix);
     const f={mesh:mesh,idx:i,m:lodDummy.matrix.clone()};
@@ -1239,7 +1261,7 @@ function updateLOD(px,pz){
 const LOD_STATS={near:0};
 
 /* --- grass ring that follows the player --- */
-const GRASS_N=104, GRASS_SPACING=0.52, GRASS_R=GRASS_N*GRASS_SPACING*0.5;
+const GRASS_N=120, GRASS_SPACING=0.52, GRASS_R=GRASS_N*GRASS_SPACING*0.5;
 function crossedPlanes(w,h){
   const g=new T.BufferGeometry();
   const hw=w/2;
@@ -1261,15 +1283,19 @@ const grassMat=new T.MeshStandardMaterial({
   roughness:0.95,metalness:0.0,color:0xffffff
 });
 let grassShader=null;
+const GRASS_PLAYER={value:new T.Vector2(0,0)};
 grassMat.onBeforeCompile=function(sh){
   sh.uniforms.uTime={value:0};
   sh.uniforms.uCull=CULL_UNI;
-  sh.vertexShader='uniform float uTime;\nuniform float uCull;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+  sh.uniforms.uPlayer=GRASS_PLAYER;
+  sh.vertexShader='uniform float uTime;\nuniform float uCull;\nuniform vec2 uPlayer;\n'+sh.vertexShader.replace('#include <begin_vertex>',
     ['#include <begin_vertex>',
-     'float sway = sin(uTime*1.7 + instanceMatrix[3][0]*0.8 + instanceMatrix[3][2]*0.55);',
+     /* only grass within 5 coordinates (2.5 m) of the player moves */
+     'float nearPlayer = step(length(instanceMatrix[3].xz - uPlayer), 2.5);',
+     'float sway = sin(uTime*1.7 + instanceMatrix[3][0]*0.8 + instanceMatrix[3][2]*0.55) * nearPlayer;',
      'float bend = max(0.0, position.y) * 0.34;',
      'transformed.x += sway * bend;',
-     'transformed.z += cos(uTime*1.3 + instanceMatrix[3][0]*0.6 + instanceMatrix[3][2]*0.9) * bend * 0.6;'
+     'transformed.z += cos(uTime*1.3 + instanceMatrix[3][0]*0.6 + instanceMatrix[3][2]*0.9) * bend * 0.6 * nearPlayer;'
     ].join('\n')).replace('#include <project_vertex>',
     ['#include <project_vertex>',
      'if(abs(atan(mvPosition.x, -mvPosition.z)) > uCull) gl_Position = vec4(2.0,2.0,2.0,1.0);'
@@ -1643,7 +1669,7 @@ const sanctumPicMesh=(function(){
   const m=pictureMesh(ctex(picSanctum,1,1),1);
   lodDummy.position.set(SX,17,SY);
   lodDummy.rotation.set(0,0,0);
-  lodDummy.scale.set(150,44,1);
+  lodDummy.scale.set(150,44,150);
   lodDummy.updateMatrix();
   m.setMatrixAt(0,lodDummy.matrix);
   m.count=1;
@@ -1812,7 +1838,7 @@ function buildCharacter(){
   hips.add(head);
 
   const skull=new T.Mesh(new T.SphereGeometry(0.099,40,28),M.head);
-  skull.scale.set(0.97,1.05,1.0);
+  skull.scale.set(0.90,1.06,0.98);
   skull.position.y=0.075;
   skull.castShadow=true;head.add(skull);
 
@@ -1893,7 +1919,7 @@ function buildCharacter(){
     elbow.add(cuff);
 
     const wrist=new T.Group();
-    wrist.position.y=-0.265;
+    wrist.position.y=-0.30;
     elbow.add(wrist);
 
     const hand=buildHand(s);
@@ -1981,8 +2007,8 @@ function updateNPCs(t){
     const ph=t*0.9+n.phase;
     r.arms.L.shoulder.rotation.x=Math.sin(ph)*0.14-0.12;
     r.arms.R.shoulder.rotation.x=Math.sin(ph+1.3)*0.14-0.12;
-    r.arms.L.shoulder.rotation.z=0.17+Math.sin(ph*0.7)*0.05;
-    r.arms.R.shoulder.rotation.z=-0.17-Math.sin(ph*0.9)*0.05;
+    r.arms.L.shoulder.rotation.z=-(0.33+Math.sin(ph*0.7)*0.05);
+    r.arms.R.shoulder.rotation.z=(0.33+Math.sin(ph*0.9)*0.05);
     r.arms.L.elbow.rotation.x=-0.32-Math.sin(ph)*0.12;
     r.arms.R.elbow.rotation.x=-0.32-Math.sin(ph+1.3)*0.12;
     const curl=0.20+0.20*Math.sin(ph*1.6);
@@ -2311,7 +2337,8 @@ for(let i=0;i<72;i++){
   for(const w of wellGroups){
     lodDummy.position.set(w.x,w.gh+0.95,w.z);
     lodDummy.rotation.set(0,0,0);
-    lodDummy.scale.set(3.2,3.2,1);
+    lodDummy.rotation.set(0,hash2(w.x|0,w.z|0,101)*Math.PI,0);
+    lodDummy.scale.set(3.2,3.2,3.2);
     lodDummy.updateMatrix();
     mesh.setMatrixAt(i,lodDummy.matrix);
     const f={mesh:mesh,idx:i,m:lodDummy.matrix.clone()};
@@ -2721,8 +2748,8 @@ function applySettings(){
   /* reflections */
   const envI=(S.reflections==='off')?0:(S.reflections==='low'?0.30:1.0);
   scene.environment=(S.reflections==='off')?null:envMapTex;
-  hemi.intensity=(S.reflections==='off')?1.45:(S.reflections==='low'?0.95:0.48);
-  fill.intensity=(S.reflections==='off')?0.65:(S.reflections==='low'?0.48:0.32);
+  hemi.intensity=(S.reflections==='off')?1.55:(S.reflections==='low'?1.20:0.55);
+  fill.intensity=(S.reflections==='off')?0.75:(S.reflections==='low'?0.62:0.38);
   scene.traverse(function(o){
     if(!o.isMesh||!o.material)return;
     const ms=Array.isArray(o.material)?o.material:[o.material];
@@ -2739,8 +2766,9 @@ function applySettings(){
   /* distance + density */
   scene.fog.near=q.fog[0];
   scene.fog.far=q.fog[1];
-  camera.far=q.fog[1]*1.6;
+  camera.far=Math.max(1600,q.fog[1]*1.9);
   camera.updateProjectionMatrix();
+  fitSky();
 
   if(q.trees!==lastTreeDensity){
     lastTreeDensity=q.trees;
@@ -2862,7 +2890,7 @@ function update(dt){
 
   /* camera-relative movement */
   const fwdX=-Math.sin(camYaw), fwdZ=-Math.cos(camYaw);
-  const rgtX=-Math.cos(camYaw), rgtZ=Math.sin(camYaw);
+  const rgtX=Math.cos(camYaw), rgtZ=-Math.sin(camYaw);
   let mx=fwdX*iz+rgtX*ix;
   let mz=fwdZ*iz+rgtZ*ix;
   const ml=Math.hypot(mx,mz);
@@ -2912,12 +2940,12 @@ function update(dt){
 
   player3.arms.L.shoulder.rotation.x=-s1*0.52*amp-0.11;
   player3.arms.R.shoulder.rotation.x=-s2*0.52*amp-0.11;
-  player3.arms.L.shoulder.rotation.z=0.14+0.05*amp;
-  player3.arms.R.shoulder.rotation.z=-0.14-0.05*amp;
+  player3.arms.L.shoulder.rotation.z=-(0.34+0.05*amp);
+  player3.arms.R.shoulder.rotation.z=(0.34+0.05*amp);
   player3.arms.L.elbow.rotation.x=-(0.22+0.42*amp);
   player3.arms.R.elbow.rotation.x=-(0.22+0.42*amp);
 
-  const curl=animOn?(0.16+0.42*Math.abs(Math.sin(walkPhase))*amp+0.06*Math.sin(elapsed*2.1)):0.14;
+  const curl=animOn?(0.42+0.30*Math.abs(Math.sin(walkPhase))*amp+0.05*Math.sin(elapsed*2.1)):0.40;
   animateHand(player3.arms.L.hand,curl);
   animateHand(player3.arms.R.hand,curl);
 
@@ -2970,6 +2998,7 @@ function update(dt){
   updateGrass(player.x,player.z);
 
   if(grassShader&&grassShader.uniforms.uTime)grassShader.uniforms.uTime.value=elapsed;
+  GRASS_PLAYER.value.set(player.x,player.z);
   updateNPCs(elapsed);
   const dSanc=Math.hypot(player.x-SX,player.z-SY);
   const sancReal=dSanc<55;
