@@ -41,7 +41,7 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Pictures never move** — every object further than 5 coordinates is drawn as a fixed crossed picture card. It does not turn with the camera and does not change as you walk; only fog fades it.
 
-**Atmosphere** — exponential distance haze plus two drifting ground-mist sheets, tuned per graphics preset, so the forest fades into a warm fog instead of a hard horizon.
+**Atmosphere** — linear distance fog that starts 3 steps (1.5 m) from the player and reaches its full form around 100 steps (50 m), then holds without becoming a wall. It blends with the sky horizon, so the forest fades into warm air instead of a hard edge.
 
 **Grass cache** — grass lives in 16 m tiles. A tile is built once, never rebuilt, and is discarded only when it falls outside 3 tiles (60 m = 120 steps) of the player. New tiles are built centre-outwards, 6 per frame, so walking never reshuffles what is already on screen.
 
@@ -51,7 +51,7 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Distance system** — the world is split into 120 m chunks, each with a live distance and tier (near / mid / in-draw / culled), plus a marker-based measuring tool.
 
-**Settings** — graphics preset (Low / Med / High / Ultra), shadows, reflections, animations and on-screen controls. Saved to the device.
+**Settings** — graphics preset (Low / Med / High / Ultra), shadows, reflections, animations and on-screen controls. The Animations switch stops the *world* (grass wind, villagers); the player character always keeps his walk cycle. Saved to the device.
 
 ## Source layout
 
