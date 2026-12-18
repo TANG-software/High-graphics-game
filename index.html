@@ -139,7 +139,7 @@
   <b>F</b> measure &nbsp;·&nbsp; <b>F3</b> stats
 </div>
 
-<div id="stamp">build v12 · 18 Dec 2026</div>
+<div id="stamp">build v13 · 18 Dec 2026</div>
 <div id="place"></div>
 <div id="loading">Building the forest…</div>
 
@@ -53936,7 +53936,7 @@ renderer.outputColorSpace=T.SRGBColorSpace;
 
 const scene=new T.Scene();
 const FOG_COLOR=0xc7c3a4;
-scene.fog=new T.Fog(FOG_COLOR,320,1400);
+scene.fog=new T.FogExp2(FOG_COLOR,0.0042);
 
 const camera=new T.PerspectiveCamera(56,window.innerWidth/window.innerHeight,0.1,4000);
 
@@ -53990,6 +53990,41 @@ envTex.colorSpace=T.SRGBColorSpace;
 const envMapTex=pmrem.fromEquirectangular(envTex).texture;
 scene.environment=envMapTex;
 pmrem.dispose();
+
+/* --- low ground mist: two drifting sheets, like the haze in big shooters --- */
+function mistTexture(seed){
+  const S=256,c=mkCanvas(S,S),g=c.getContext('2d');
+  const rnd=mulberry32(seed);
+  g.clearRect(0,0,S,S);
+  for(let i=0;i<90;i++){
+    const x=rnd()*S,y=rnd()*S,r=18+rnd()*54;
+    const rg=g.createRadialGradient(x,y,1,x,y,r);
+    rg.addColorStop(0,'rgba(232,236,226,'+(0.05+rnd()*0.06)+')');
+    rg.addColorStop(1,'rgba(232,236,226,0)');
+    g.fillStyle=rg;
+    g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
+  }
+  return c;
+}
+const mistTexA=ctex(mistTexture(7),1,1);
+const mistTexB=ctex(mistTexture(19),1,1);
+const mistGroup=new T.Group();
+scene.add(mistGroup);
+const mistSheets=[];
+[[0.55,0.55,1.0],[1.35,0.42,-0.7]].forEach(function(cfg,idx){
+  for(let k=0;k<2;k++){
+    const m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
+      map:idx?mistTexB:mistTexA,transparent:true,opacity:cfg[1]*0.55,
+      depthWrite:false,fog:false,side:T.DoubleSide
+    }));
+    m.rotation.x=-Math.PI/2;
+    m.scale.set(150,150,1);
+    m.position.y=cfg[0]+k*0.35;
+    m.renderOrder=2;
+    mistGroup.add(m);
+    mistSheets.push({mesh:m,drift:cfg[2]*(0.4+k*0.25),y:cfg[0]+k*0.35});
+  }
+});
 
 /* --- lights --- */
 const sun=new T.DirectionalLight(0xffe9c9,2.15);
@@ -54089,21 +54124,31 @@ function woodTex(){
   return c;
 }
 function grassBladeTex(){
-  const c=mkCanvas(128,128),g=c.getContext('2d');
-  g.clearRect(0,0,128,128);
-  for(let i=0;i<70;i++){
-    const x=3+Math.random()*122,w=1.0+Math.random()*1.7,h=58+Math.random()*68;
-    const lean=(Math.random()-0.5)*12;
-    const gr=g.createLinearGradient(0,128,0,128-h);
-    gr.addColorStop(0,'#3d4a22');
-    gr.addColorStop(0.45,'#63762f');
-    gr.addColorStop(1,'#9aa851');
+  const S=256,c=mkCanvas(S,S),g=c.getContext('2d');
+  g.clearRect(0,0,S,S);
+  g.lineCap='round';
+  for(let i=0;i<150;i++){
+    const x=4+Math.random()*(S-8);
+    const h=(S*0.30)+Math.random()*(S*0.62);
+    const lean=(Math.random()-0.5)*26;
+    const w=1.6+Math.random()*2.6;
+    const gr=g.createLinearGradient(0,S,0,S-h);
+    gr.addColorStop(0,'#2f3d1c');
+    gr.addColorStop(0.42,'#5c7230');
+    gr.addColorStop(0.82,'#8ba348');
+    gr.addColorStop(1,'#b8c56a');
     g.strokeStyle=gr;
     g.lineWidth=w;
     g.beginPath();
-    g.moveTo(x,128);
-    g.quadraticCurveTo(x+w*2.4,128-h*0.55,x+lean,128-h);
+    g.moveTo(x,S);
+    g.quadraticCurveTo(x+lean*0.45,S-h*0.55,x+lean,S-h);
     g.stroke();
+  }
+  /* a few seed heads */
+  for(let i=0;i<16;i++){
+    const x=8+Math.random()*(S-16), y=S*0.10+Math.random()*S*0.30;
+    g.fillStyle='rgba(198,190,120,0.75)';
+    g.beginPath();g.ellipse(x,y,2.6,6.5,0,0,TAU);g.fill();
   }
   return c;
 }
@@ -54731,7 +54776,7 @@ const leafMat3b=new T.MeshStandardMaterial({map:texLeafB,alphaTest:0.42,side:T.D
 const leafMat3c=new T.MeshStandardMaterial({map:texLeafC,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0});
 const firMat3=new T.MeshStandardMaterial({map:ctex(picPine,1,1),alphaTest:0.42,side:T.DoubleSide,roughness:0.94,metalness:0.0});
 
-const canopyGeos=[canopyGeo(11,7),canopyGeo(23,7),canopyGeo(37,7)];
+const canopyGeos=[canopyGeo(11,10),canopyGeo(23,10),canopyGeo(37,10)];
 function ringCardsGeo(n){
   const pos=[],uv=[],idx=[];
   for(let k=0;k<n;k++){
@@ -54749,7 +54794,7 @@ function ringCardsGeo(n){
   g.computeVertexNormals();
   return g;
 }
-const firRingGeo=ringCardsGeo(4);
+const firRingGeo=ringCardsGeo(6);
 const firGeos=[firRingGeo,firRingGeo];
 
 const trunkMesh3=new T.InstancedMesh(trunkGeo3,trunkMat3,trees.length);
@@ -55156,9 +55201,9 @@ grassMat.onBeforeCompile=function(sh){
   grassShader=sh;
 };
 grassMat.customProgramCacheKey=function(){return 'grasswind';};
-const GRASS_CHUNK=16;                       // metres per cached tile
-const GRASS_STEP=0.62;                      // blade spacing inside a tile
-const GRASS_LOAD_R=3;                       // tiles kept around the player (+-48 m)
+const GRASS_CHUNK=20;                       // metres per cached tile
+const GRASS_STEP=0.70;                      // blade spacing inside a tile
+const GRASS_LOAD_R=3;                       // tiles kept around the player (+-60 m = 120 steps)
 const GRASS_PER=Math.floor(GRASS_CHUNK/GRASS_STEP);
 const grassChunks=new Map();
 const grassQueue=[];
@@ -55932,6 +55977,7 @@ const npcs=[];
   }
 })();
 function updateNPCs(t){
+  if(!animOn){for(let i=0;i<npcs.length;i++)npcs[i].rig.root.visible=false;return;}
   for(let i=0;i<npcs.length;i++){
     const n=npcs[i], r=n.rig;
     const dx=n.x-player.x, dz=n.z-player.z;
@@ -56637,10 +56683,10 @@ function chip(msg){
    12b. SETTINGS, QUALITY AND ON-SCREEN CONTROLS
    ========================================================== */
 const QUALITY={
-  low:   {pr:0.65,shadow:512, grassStep:3,fog:[130,560], trees:0.45},
-  medium:{pr:0.85,shadow:1024,grassStep:2,fog:[200,860], trees:0.70},
-  high:  {pr:1.10,shadow:2048,grassStep:1,fog:[320,1400],trees:1.00},
-  ultra: {pr:1.40,shadow:2048,grassStep:1,fog:[430,1800],trees:1.00}
+  low:   {pr:0.65,shadow:512, grassStep:3,fog:[130,560], fogD:0.0090,trees:0.45},
+  medium:{pr:0.85,shadow:1024,grassStep:2,fog:[200,860], fogD:0.0068,trees:0.70},
+  high:  {pr:1.10,shadow:2048,grassStep:1,fog:[320,1400],fogD:0.0058,trees:1.00},
+  ultra: {pr:1.40,shadow:2048,grassStep:1,fog:[430,1800],fogD:0.0044,trees:1.00}
 };
 const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 const DEFAULTS={quality:isTouch?'medium':'high',shadows:isTouch?'low':'high',reflections:isTouch?'low':'high',animations:'on',controls:'auto'};
@@ -56699,8 +56745,7 @@ function applySettings(){
   });
 
   /* distance + density */
-  scene.fog.near=q.fog[0];
-  scene.fog.far=q.fog[1];
+  scene.fog.density=q.fogD;
   camera.far=Math.max(1600,q.fog[1]*1.9);
   camera.updateProjectionMatrix();
   fitSky();
@@ -56879,7 +56924,7 @@ function update(dt){
   player3.arms.L.elbow.rotation.x=-(0.22+0.42*amp);
   player3.arms.R.elbow.rotation.x=-(0.22+0.42*amp);
 
-  const curl=animOn?(0.42+0.30*Math.abs(Math.sin(walkPhase))*amp+0.05*Math.sin(elapsed*2.1)):0.40;
+  const curl=animOn?(0.42+0.30*Math.abs(Math.sin(walkPhase))*amp+0.05*Math.sin(elapsed*2.1)):0.42;
   animateHand(player3.arms.L.hand,curl);
   animateHand(player3.arms.R.hand,curl);
 
@@ -56889,7 +56934,7 @@ function update(dt){
   player3.hips.rotation.z=Math.sin(walkPhase)*0.028*amp;
   player3.hips.rotation.x=amp*0.055+(running?0.06:0);
   player3.head.rotation.x=-player3.hips.rotation.x*0.75;
-  player3.head.rotation.y=Math.sin(elapsed*0.5)*0.06*(1-amp);
+  player3.head.rotation.y=animOn?Math.sin(elapsed*0.5)*0.06*(1-amp):0;
 
   /* --- camera --- */
   camDist=lerp(camDist,camDistTarget,Math.min(1,dt*6));
@@ -56929,6 +56974,13 @@ function update(dt){
   sun.target.position.set(player.x,player.y,player.z);
   sun.target.updateMatrixWorld();
   sky.position.copy(camera.position);
+  mistGroup.position.set(player.x,0,player.z);
+  for(let mi=0;mi<mistSheets.length;mi++){
+    const ms=mistSheets[mi];
+    ms.mesh.position.x=Math.sin(elapsed*0.05*ms.drift)*6;
+    ms.mesh.position.z=Math.cos(elapsed*0.04*ms.drift)*6;
+    ms.mesh.material.opacity=(S.reflections==='off'?0.42:0.30)*(0.8+0.2*Math.sin(elapsed*0.3+mi));
+  }
   updateGrass(player.x,player.z);
 
   if(grassShader&&grassShader.uniforms.uTime)grassShader.uniforms.uTime.value=elapsed;
