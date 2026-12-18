@@ -1,0 +1,12 @@
+{
+  "name": "high-graphics-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "King of Chuchu Charles - Level 01: The Great Forest. 3D WebGL forest level with impostor LOD, size-based inventory, touch controls and a settings panel.",
+  "scripts": {
+    "build": "python3 src/build.py"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  }
+}

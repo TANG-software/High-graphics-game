@@ -1,0 +1,65 @@
+# High Graphics Game — King of Chuchu Charles
+
+**Level 01: The Great Forest** — a single-file 3D game built with three.js (r160, inlined, no CDN, works offline).
+
+Open **`index.html`** in any modern browser. No build step, no server needed.
+
+## Controls
+
+| PC | Touch | Action |
+|---|---|---|
+| WASD / Arrows | left stick | move |
+| Shift | RUN | run |
+| Mouse drag | drag right side | look around |
+| Mouse wheel | + / − | zoom |
+| Tab | MAP | full forest map |
+| Esc | ⚙ | settings |
+| I | INV | inventory (40 slots) |
+| E | USE | pick up |
+| F | MEAS | distance measuring tool |
+| F3 | — | stats overlay |
+
+## What is in the level
+
+- 2.4 km square forest: ~39,000 trees, two highways with painted lane markings, side roads, six villages with huts, wells and crates, three ponds, and the Old Sanctum (an ancient hall of stone and thatch).
+- Third-person camera with foliage avoidance, a player character 1.5 m tall in a long black coat with articulated hands (palms, four fingers of two joints, thumb) and a walk cycle with dust footfalls.
+- Two villagers with the same rig and idle hand animation.
+
+## Systems
+
+**Coordinates** — 1 coordinate = 1 step = 0.5 m. The player is 3 coordinates tall. The HUD shows the live position.
+
+**Impostor LOD** — inside 5 coordinates (2.5 m) an object is real 3D, solid and usable; beyond that it is a single camera-facing picture (a painted billboard), with no shadow, no collision and no interaction. The switch is live and reversible.
+
+**Solidity** — every object is a solid body (trees, huts, wells, stones, lanterns, crates, walls, villagers). Only some are usable (crates, standing stones, lanterns, the hall).
+
+**Inventory** — 40 slots filled by item *size*, not count: size 1 = 1 slot … size 4 = 4 slots in one row. Each item carries an internal ID string (`IT_STONE_01`, `IT_LOG_02`, …) that is never shown in the interface.
+
+**Distance system** — the world is split into 120 m chunks, each with a live distance and tier (near / mid / in-draw / culled), plus a marker-based measuring tool.
+
+**Settings** — graphics preset (Low / Med / High / Ultra), shadows, reflections, animations and on-screen controls. Saved to the device.
+
+## Source layout
+
+```
+index.html        the built game (three.js inlined) — this is what you play
+src/game3d.js     the game source
+src/lod.js        impostor LOD + picture textures
+src/inv.js        solid world, inventory, distance system, footsteps
+src/build.py      concatenates three.js + game3d.js into index.html
+```
+
+Rebuild with:
+
+```bash
+npm install
+npm run build
+```
+
+## Performance
+
+~300k triangles and ~160 draw calls at High. Adaptive quality drops resolution, then shadows, then pixel ratio if a device cannot hold the frame rate.
+
+## Licence
+
+three.js is MIT. Game code and art (all generated procedurally at runtime) — free to use.
