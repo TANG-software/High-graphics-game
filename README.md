@@ -37,6 +37,8 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Nothing changes as you walk** — there is no near/far visual swap any more. An object looks identical from every distance; only its solidity changes at 5 coordinates. The grass field is anchored to the world grid, so blades stay exactly where they are.
 
+**Trees are real 3D** — every tree is geometry, not a picture: a tapered trunk plus whorls of needle branches (fir) or a ring of leaf cards (broadleaf). Nothing is a flat billboard, so nothing looks 2D or changes as you walk.
+
 **Pictures never move** — every object further than 5 coordinates is drawn as a fixed crossed picture card. It does not turn with the camera and does not change as you walk; only fog fades it.
 
 **Grass** — visible out to ~60 m as static pictures; only the blades inside 5 coordinates of the player have wind animation. Grass is never solid and never usable.

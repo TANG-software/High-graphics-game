@@ -699,6 +699,8 @@ function cardsGeo(n){
   return g;
 }
 const texLeafA=ctex(leafClusterTex(21,124,164,74,760),1,1);
+const texLeafB=ctex(leafClusterTex(37,98,140,60,760),1,1);
+const texLeafC=ctex(leafClusterTex(53,140,168,90,760),1,1);
 const texPine=ctex(pineSprayTex(61,88,132,80),1,1);
 
 /* ---------- picture textures ---------- */
@@ -954,16 +956,124 @@ function pictureMesh(tex,cap){
 }
 
 /* ---------- far pictures: every tree, hut and prop ---------- */
+/* ---------- fir branch spray texture (stem + needles both sides) ---------- */
+function firBranchTex(seed){
+  const W=512,H=128,c=mkCanvas(W,H),g=c.getContext('2d');
+  const rnd=mulberry32(seed);
+  const cy=H/2;
+  g.lineCap='round';
+  g.strokeStyle='#5b4833';g.lineWidth=6;
+  g.beginPath();g.moveTo(0,cy);g.lineTo(W-6,cy);g.stroke();
+  for(let x=8;x<W-12;x+=5){
+    const L=H*0.46*(0.30+0.70*Math.sin(Math.PI*Math.min(1,x/W*1.06+0.05)));
+    for(const sd of [-1,1]){
+      const ang=0.55+rnd()*0.32;
+      const tx=x+Math.cos(ang)*L*0.95, ty=cy+sd*Math.sin(ang)*L;
+      const gr=g.createLinearGradient(x,cy,tx,ty);
+      gr.addColorStop(0,'#1b4a27');
+      gr.addColorStop(1,'hsl('+(94+rnd()*28)+',56%,'+(26+rnd()*18)+'%)');
+      g.strokeStyle=gr;
+      g.lineWidth=2.6+rnd()*1.7;
+      g.beginPath();g.moveTo(x,cy);g.lineTo(tx,ty);g.stroke();
+    }
+  }
+  return c;
+}
+const texFirBranch=ctex(firBranchTex(31),1,1);
+
+/* fir: whorls of drooping needle branches around a tapered trunk */
+function firGeo(seed,whorls,branches){
+  const rnd=mulberry32(seed);
+  const pos=[],uv=[],idx=[];
+  for(let w=0;w<whorls;w++){
+    const t=w/(whorls-1);
+    const y=0.97-t*0.87;
+    const len=0.13+0.87*Math.pow(t,0.75);
+    for(let i=0;i<branches;i++){
+      const ang=i/branches*TAU+w*0.95+rnd()*0.25;
+      const ca=Math.cos(ang), sa=Math.sin(ang);
+      const droop=len*0.40;
+      const px=-sa*0.115, pz=ca*0.115;
+      const x0=ca*0.035, z0=sa*0.035;
+      const x1=ca*len, z1=sa*len;
+      const base=pos.length/3;
+      pos.push(x0-px,y,z0-pz,  x0+px,y,z0+pz,  x1+px,y-droop,z1+pz,  x1-px,y-droop,z1-pz);
+      uv.push(0,0, 0,1, 1,1, 1,0);
+      idx.push(base,base+1,base+2, base,base+2,base+3);
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/* broadleaf: leaf cards arranged in a ring around the crown */
+function canopyGeo(seed,n){
+  const rnd=mulberry32(seed);
+  const pos=[],uv=[],idx=[];
+  const m=new T.Matrix4(), tM=new T.Matrix4(), v=new T.Vector3();
+  for(let i=0;i<n;i++){
+    const ang=i/n*TAU+rnd()*0.35;
+    const rad=0.18+rnd()*0.20;
+    const cy=0.45+(rnd()-0.5)*0.30;
+    const sz=0.58+rnd()*0.30;
+    const tilt=(rnd()-0.5)*0.85;
+    m.makeRotationY(-ang+Math.PI/2);
+    tM.makeRotationX(tilt);
+    m.multiply(tM);
+    m.setPosition(Math.cos(ang)*rad,cy,Math.sin(ang)*rad);
+    const base=pos.length/3;
+    const corners=[[-0.5,-0.5],[0.5,-0.5],[0.5,0.5],[-0.5,0.5]];
+    for(let k=0;k<4;k++){
+      v.set(corners[k][0]*sz,corners[k][1]*sz,0).applyMatrix4(m);
+      pos.push(v.x,v.y,v.z);
+    }
+    uv.push(0,0, 1,0, 1,1, 0,1);
+    idx.push(base,base+1,base+2, base,base+2,base+3);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 let nBroad=0,nPine=0,nBush=0;
 for(const t of trees){
   if(t.type===0)nBroad++;else if(t.type===1)nPine++;else nBush++;
 }
-const farTree=[pictureMesh(ctex(picTree[0],1,1),nBroad+2),
-               pictureMesh(ctex(picTree[1],1,1),nBroad+2),
-               pictureMesh(ctex(picTree[2],1,1),nBroad+2)];
-const farPine=pictureMesh(ctex(picPine,1,1),nPine+2);
-const farBush=pictureMesh(ctex(picBush,1,1),nBush+2);
-const farIdx=[0,0,0],farPineIdx={n:0},farBushIdx={n:0};
+
+const trunkGeo3=new T.CylinderGeometry(0.075,0.20,1,5,1);
+trunkGeo3.translate(0,0.5,0);
+const trunkMat3=new T.MeshStandardMaterial({color:0x6a5038,roughness:0.95,metalness:0.0,map:texWood});
+
+const leafMat3=new T.MeshStandardMaterial({map:texLeafA,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0});
+const leafMat3b=new T.MeshStandardMaterial({map:texLeafB,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0});
+const leafMat3c=new T.MeshStandardMaterial({map:texLeafC,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0});
+const firMat3=new T.MeshStandardMaterial({map:texFirBranch,alphaTest:0.40,side:T.DoubleSide,roughness:0.94,metalness:0.0});
+
+const canopyGeos=[canopyGeo(11,7),canopyGeo(23,7),canopyGeo(37,7)];
+const firGeos=[firGeo(5,6,4),firGeo(9,5,4)];
+
+const trunkMesh3=new T.InstancedMesh(trunkGeo3,trunkMat3,trees.length);
+const leafMeshes3=[
+  new T.InstancedMesh(canopyGeos[0],leafMat3,nBroad+4),
+  new T.InstancedMesh(canopyGeos[1],leafMat3b,nBroad+4),
+  new T.InstancedMesh(canopyGeos[2],leafMat3c,nBroad+4)
+];
+const firMeshes=[
+  new T.InstancedMesh(firGeos[0],firMat3,nPine+4),
+  new T.InstancedMesh(firGeos[1],firMat3,nPine+4)
+];
+const bushMesh3=new T.InstancedMesh(canopyGeos[1],leafMat3b,nBush+4);
+trunkMesh3.castShadow=true;trunkMesh3.receiveShadow=true;
+for(const m of leafMeshes3){m.castShadow=true;m.receiveShadow=true;}
+for(const m of firMeshes){m.castShadow=true;m.receiveShadow=true;}
+bushMesh3.castShadow=true;
 
 const farHut=pictureMesh(ctex(picHut,1,1),80);
 const farStone=pictureMesh(ctex(picStone,1,1),24);
@@ -1042,49 +1152,75 @@ function lodQuery(x,z,r,out){
 const lodDummy=new T.Object3D();
 const ZERO=new T.Matrix4().makeScale(0,0,0);
 
-function buildFarTrees(density){
-  farIdx[0]=0;farIdx[1]=0;farIdx[2]=0;farPineIdx.n=0;farBushIdx.n=0;
+function buildTrees(density){
+  const li=[0,0,0], fi=[0,0];
+  let ti=0, bi=0;
   for(const t of trees){
-    if(density<0.999 && hash2((t.x*7)|0,(t.y*7)|0,777)>density){
-      t._far=null;
-      if(t._reg)t._reg.far=null;
-      continue;
-    }
-    t._far=null;
+    if(density<0.999 && hash2((t.x*7)|0,(t.y*7)|0,777)>density) continue;
     const gy=groundH(t.x,t.y);
-    let mesh,w,h,idx;
-    if(t.type===1){
-      mesh=farPine; idx=farPineIdx.n++;
-      h=11+t.r*0.95; w=h*0.667;
-      lodDummy.position.set(t.x,gy+h*0.5,t.y);
-    }else if(t.type===2){
-      mesh=farBush; idx=farBushIdx.n++;
-      h=t.r*0.95; w=h*1.2;
-      lodDummy.position.set(t.x,gy+h*0.5,t.y);
-    }else{
-      const v=(hash2(t.x|0,t.y|0,29)*3)|0;
-      mesh=farTree[v]; idx=farIdx[v]++;
-      h=8+t.r*0.80; w=h*0.667;
-      lodDummy.position.set(t.x,gy+h*0.5,t.y);
+    const isPine=t.type===1, isBush=t.type===2;
+    const hgt=isPine?(9+t.r*0.85):(isBush?1.7:(7+t.r*0.72));
+    const tr=0.10+t.r*0.016;
+    const ry=hash2(t.x|0,t.y|0,11)*TAU;
+
+    if(!isBush){
+      dummy.position.set(t.x,gy-0.1,t.y);
+      dummy.rotation.set(0,ry,0);
+      dummy.scale.set(tr*2.2,hgt*0.72,tr*2.2);
+      dummy.updateMatrix();
+      trunkMesh3.setMatrixAt(ti++,dummy.matrix);
     }
-    lodDummy.rotation.set(0,hash2(t.x|0,t.y|0,91)*Math.PI,0);
-    lodDummy.scale.set(w,h,w);
-    lodDummy.updateMatrix();
-    mesh.setMatrixAt(idx,lodDummy.matrix);
-    t._far={mesh:mesh,idx:idx,m:lodDummy.matrix.clone()};
-    t._gh=gy;
-    if(!t._reg){
-      t._reg=lodAdd({x:t.x,z:t.y,gh:gy,kind:t.type===1?'pine':(t.type===2?'bush':'tree'),
-                     r:t.r,far:t._far,obj:t});
+
+    if(isPine){
+      const k=(hash2(t.x|0,t.y|0,41)*2)|0;
+      const mesh=firMeshes[k];
+      const rad=t.r*0.55+1.2;
+      dummy.position.set(t.x,gy,t.y);
+      dummy.rotation.set(0,ry,0);
+      dummy.scale.set(rad,hgt,rad);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(fi[k],dummy.matrix);
+      const v=hash2(t.x|0,t.y|0,37);
+      col.setHSL(0.315+v*0.04,0.24+v*0.14,0.42+v*0.18);
+      mesh.setColorAt(fi[k],col);
+      fi[k]++;
     }else{
-      t._reg.far=t._far;
+      const k=isBush?1:((hash2(t.x|0,t.y|0,29)*3)|0);
+      const mesh=isBush?bushMesh3:leafMeshes3[k];
+      const rad=isBush?(t.r*0.55):(t.r*0.85+1.2);
+      const chh=isBush?(t.r*0.7):(hgt*0.78);
+      dummy.position.set(t.x,gy+(isBush?0:hgt*0.16),t.y);
+      dummy.rotation.set(0,ry,0);
+      dummy.scale.set(rad,chh,rad);
+      dummy.updateMatrix();
+      if(isBush){
+        mesh.setMatrixAt(bi,dummy.matrix);
+        const v=hash2(t.x|0,t.y|0,43);
+        col.setHSL(0.235+v*0.07,0.30,0.42+v*0.12);
+        mesh.setColorAt(bi,col);
+        bi++;
+      }else{
+        mesh.setMatrixAt(li[k],dummy.matrix);
+        const v=hash2(t.x|0,t.y|0,29);
+        col.setHSL(0.245+v*0.055,0.22+v*0.16,0.46+v*0.16);
+        mesh.setColorAt(li[k],col);
+        li[k]++;
+      }
     }
   }
-  for(let i=0;i<3;i++){farTree[i].count=farIdx[i];farTree[i].instanceMatrix.needsUpdate=true;}
-  farPine.count=farPineIdx.n;farPine.instanceMatrix.needsUpdate=true;
-  farBush.count=farBushIdx.n;farBush.instanceMatrix.needsUpdate=true;
+  trunkMesh3.count=ti;
+  for(let k=0;k<3;k++) leafMeshes3[k].count=li[k];
+  for(let k=0;k<2;k++) firMeshes[k].count=fi[k];
+  bushMesh3.count=bi;
+  for(const m of [trunkMesh3,bushMesh3].concat(leafMeshes3,firMeshes)){
+    m.instanceMatrix.needsUpdate=true;
+    if(m.instanceColor)m.instanceColor.needsUpdate=true;
+    m.frustumCulled=false;
+  }
 }
-buildFarTrees(1);
+buildTrees(1);
+for(const m of [trunkMesh3,bushMesh3].concat(leafMeshes3,firMeshes)) scene.add(m);
+
 
 /* huts */
 {
@@ -1284,7 +1420,24 @@ function crossedPlanes(w,h){
   g.computeVertexNormals();
   return g;
 }
-const grassGeo=crossedPlanes(0.52,0.50);
+function grassTuftGeo(w,h){
+  const pos=[],uv=[],idx=[];
+  for(let k=0;k<3;k++){
+    const a=k/3*Math.PI;
+    const dx=Math.cos(a)*w/2, dz=Math.sin(a)*w/2;
+    const b=k*4;
+    pos.push(-dx,0,-dz,  dx,0,dz,  dx,h,dz,  -dx,h,-dz);
+    uv.push(0,0, 1,0, 1,1, 0,1);
+    idx.push(b,b+1,b+2, b,b+2,b+3);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+const grassGeo=grassTuftGeo(0.52,0.50);
 const grassMat=new T.MeshStandardMaterial({
   map:texBlade,alphaTest:0.40,transparent:false,side:T.DoubleSide,
   roughness:0.95,metalness:0.0,color:0xffffff
@@ -2823,7 +2976,7 @@ function applySettings(){
 
   if(q.trees!==lastTreeDensity){
     lastTreeDensity=q.trees;
-    buildFarTrees(q.trees);
+    buildTrees(q.trees);
   }
   grassStep=q.grassStep;
   grassOrigin.x=-99999;grassOrigin.z=-99999;
