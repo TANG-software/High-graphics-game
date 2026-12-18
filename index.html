@@ -139,7 +139,7 @@
   <b>F</b> measure &nbsp;·&nbsp; <b>F3</b> stats
 </div>
 
-<div id="stamp">build v9 · 18 Dec 2026</div>
+<div id="stamp">build v10 · 18 Dec 2026</div>
 <div id="place"></div>
 <div id="loading">Building the forest…</div>
 
@@ -54417,17 +54417,50 @@ function treePicture(seed,pine){
     paintLeaves(g,W/2+W*0.19,H*0.40,W*0.26,H*0.15,380,'#447231','#578a3a',seed+13);
     paintLeaves(g,W/2+W*0.02,H*0.22,W*0.30,H*0.13,300,'#5c9240','#74a84e',seed+17);
   }else{
-    g.strokeStyle='#3f2f22';g.lineWidth=12;
-    g.beginPath();g.moveTo(W/2,H);g.lineTo(W/2,H*0.62);g.stroke();
-    for(let i=0;i<2600;i++){
-      const t=Math.pow(rnd(),0.62);
-      const y=H*0.06+t*H*0.62;
-      const halfW=t*W*0.44+5;
-      const x=W/2+(rnd()-0.5)*2*halfW;
-      const sh=0.55+rnd()*0.45;
-      g.strokeStyle='rgb('+((78*sh)|0)+','+((126*sh)|0)+','+((76*sh)|0)+')';
-      g.lineWidth=1.2+rnd()*1.6;
-      g.beginPath();g.moveTo(x,y);g.lineTo(x+(rnd()-0.5)*10,y+8+rnd()*16);g.stroke();
+    /* fir: tapered trunk with whorls of drooping needle sprays */
+    const H2=H;
+    g.strokeStyle='#4a3626';g.lineWidth=W*0.035;
+    g.beginPath();g.moveTo(W/2,H2);g.lineTo(W/2,H2*0.06);g.stroke();
+    g.strokeStyle='rgba(120,92,60,.35)';g.lineWidth=W*0.012;
+    g.beginPath();g.moveTo(W/2-W*0.008,H2);g.lineTo(W/2-W*0.008,H2*0.06);g.stroke();
+    const whorls=13;
+    for(let k=0;k<whorls;k++){
+      const t=k/(whorls-1);
+      const y=H2*(0.10+t*0.80);
+      const halfW=(1-t)*W*0.46+W*0.03;
+      const droop=halfW*0.22;
+      for(let s2=0;s2<2;s2++){
+        const dir=s2?1:-1;
+        const steps=Math.max(10,(halfW/2.2)|0);
+        for(let i2=0;i2<steps;i2++){
+          const u=i2/steps;
+          const bx=W/2+dir*u*halfW;
+          const by=y+droop*u*u;
+          const len=W*0.055*(1-u*0.55)+Math.random()*W*0.02;
+          const sh=0.55+Math.random()*0.45;
+          g.strokeStyle='rgb('+((46*sh)|0)+','+((92*sh)|0)+','+((54*sh)|0)+')';
+          g.lineWidth=1.1+Math.random()*1.4;
+          g.beginPath();
+          g.moveTo(bx,by);
+          g.lineTo(bx+dir*len*0.55,by+len*0.85);
+          g.stroke();
+          g.beginPath();
+          g.moveTo(bx,by);
+          g.lineTo(bx+dir*len*0.2,by+len*0.95);
+          g.stroke();
+        }
+      }
+    }
+    /* bright top tuft */
+    for(let i2=0;i2<160;i2++){
+      const a2=Math.random()*TAU, rr=Math.random()*W*0.12;
+      const sh=0.7+Math.random()*0.3;
+      g.strokeStyle='rgb('+((70*sh)|0)+','+((120*sh)|0)+','+((70*sh)|0)+')';
+      g.lineWidth=1.2;
+      g.beginPath();
+      g.moveTo(W/2+Math.cos(a2)*rr,H2*0.12+Math.sin(a2)*rr);
+      g.lineTo(W/2+Math.cos(a2)*(rr+W*0.04),H2*0.12+Math.sin(a2)*(rr+W*0.06));
+      g.stroke();
     }
   }
   return c;
@@ -54902,36 +54935,10 @@ function showFar(o){
   o.far.mesh.instanceMatrix.needsUpdate=true;
 }
 function updateLOD(px,pz){
-  lodQuery(px,pz,LOD_MAX_R,lodBuf);
-  const want={};
-  for(let i=0;i<lodBuf.length;i++){
-    const o=lodBuf[i];
-    const R=o.nearR||NEAR_M;
-    const dx=o.x-px, dz=o.z-pz;
-    if(dx*dx+dz*dz<=R*R) want[o.id]=o;
-  }
-  for(const id in want){
-    const o=want[id];
-    if(!nearNow.has(o)){
-      hideFar(o);
-      nearNow.set(o,makeNearObject(o));
-    }
-  }
-  const fx=-Math.sin(camYaw), fz=-Math.cos(camYaw);
-  nearNow.forEach(function(g,o){
-    const vx=o.x-camera.position.x, vz=o.z-camera.position.z;
-    const ang=Math.abs(Math.atan2(vx*fz-vz*fx, vx*fx+vz*fz));
-    if(g.visible!==(ang<=CULL_UNI.value)) g.visible=(ang<=CULL_UNI.value);
-    const dx=o.x-px, dz=o.z-pz;
-    const R=o.nearR||NEAR_M;
-    if(!want[o.id] && (dx*dx+dz*dz)>R*R*1.6){
-      showFar(o);
-      if(o.prefab){g.visible=false;}
-      else{scene.remove(g);}
-      nearNow.delete(o);
-    }
-  });
-  LOD_STATS.near=nearNow.size;
+  /* measurement only: the picture of an object never changes.
+     Solidity and use are decided by distance in nearestSolid(). */
+  lodQuery(px,pz,NEAR_M,lodBuf);
+  LOD_STATS.near=lodBuf.length;
 }
 const LOD_STATS={near:0};
 
@@ -54983,20 +54990,23 @@ let grassStep=1;
 grassMesh.receiveShadow=true;
 grassMesh.frustumCulled=false;
 scene.add(grassMesh);
-let grassOrigin={x:-9999,z:-9999};
+let grassOrigin={x:-99999,z:-99999};
 function updateGrass(px,pz){
-  if(Math.hypot(px-grassOrigin.x,pz-grassOrigin.z)<2.0)return;
-  grassOrigin.x=px;grassOrigin.z=pz;
-  const start=-(GRASS_N/2);
+  /* snap the field to the world grid so blades never slide with the player */
+  const sx=Math.floor(px/GRASS_SPACING)*GRASS_SPACING;
+  const sz=Math.floor(pz/GRASS_SPACING)*GRASS_SPACING;
+  if(sx===grassOrigin.x&&sz===grassOrigin.z)return;
+  grassOrigin.x=sx;grassOrigin.z=sz;
+  const half=GRASS_N/2;
   let i=0;
   for(let a=0;a<GRASS_N;a+=grassStep){
     for(let b=0;b<GRASS_N;b+=grassStep){
-      const wx=px+(start+a)*GRASS_SPACING;
-      const wz=pz+(start+b)*GRASS_SPACING;
-      const h1=hash2(wx*13|0,wz*13|0,911);
-      const h2=hash2(wx*7|0,wz*7|0,913);
-      const ox=wx+(h1-0.5)*GRASS_SPACING*1.6;
-      const oz=wz+(h2-0.5)*GRASS_SPACING*1.6;
+      const cx=sx+(a-half)*GRASS_SPACING;
+      const cz=sz+(b-half)*GRASS_SPACING;
+      const h1=hash2(Math.round(cx*4),Math.round(cz*4),911);
+      const h2=hash2(Math.round(cx*4),Math.round(cz*4),913);
+      const ox=cx+(h1-0.5)*GRASS_SPACING*1.5;
+      const oz=cz+(h2-0.5)*GRASS_SPACING*1.5;
       let onRoad=maskAt(roadMask,ox/U,oz/U);
       if(!onRoad){
         if(Math.hypot(ox-SX,oz-SY)<142) onRoad=true;
@@ -55005,12 +55015,12 @@ function updateGrass(px,pz){
           if(Math.hypot(ox-vv.x,oz-vv.y)<vv.r*0.42){onRoad=true;break;}
         }
       }
-      const dEdge=Math.hypot((start+a),(start+b))/(GRASS_N/2);
-      const fade=1-smoothstep(0.55,1.0,dEdge);
-      const s=onRoad?0.0001:(0.50+h1*0.42)*(0.85+h2*0.35)*fade;
+      const dEdge=Math.hypot(a-half,b-half)/half;
+      const fade=1-smoothstep(0.62,1.0,dEdge);
+      const sc=onRoad?0.0001:(0.50+h1*0.42)*(0.85+h2*0.35)*fade;
       dummy.position.set(ox,groundH(ox,oz)-0.05,oz);
       dummy.rotation.set(0,h2*TAU,0);
-      dummy.scale.set(s,s,s);
+      dummy.scale.set(sc,sc,sc);
       dummy.updateMatrix();
       grassMesh.setMatrixAt(i,dummy.matrix);
       col.setHSL(0.20+h1*0.07,0.30+h2*0.18,0.52+h1*0.22);
@@ -55384,47 +55394,88 @@ function meshOf(geo,mat,x,y,z){
   m.castShadow=true;m.receiveShadow=true;
   return m;
 }
-function buildHand(side){
+function buildHand(side,detailed){
   const hand=new T.Group();
   const fingers=[];
-  const palm=new T.Mesh(new T.CapsuleGeometry(0.031,0.055,3,10),M.skin);
-  palm.scale.set(1.0,1.0,0.62);
-  palm.position.y=-0.052;
-  palm.castShadow=true;
-  hand.add(palm);
-  const lens=[0.030,0.034,0.032,0.026];
+
+  /* palm: block + heel + thumb pad */
+  const palm=new T.Mesh(new T.BoxGeometry(0.080,0.094,0.031),M.skin);
+  palm.position.y=-0.047;
+  palm.castShadow=true;hand.add(palm);
+  const heel=new T.Mesh(new T.SphereGeometry(0.033,10,8),M.skin);
+  heel.scale.set(1.15,0.95,0.55);
+  heel.position.set(0,-0.008,0);
+  hand.add(heel);
+  const thenar=new T.Mesh(new T.SphereGeometry(0.026,10,8),M.skin);
+  thenar.scale.set(0.95,1.5,0.62);
+  thenar.position.set(side*0.029,-0.044,0.006);
+  hand.add(thenar);
+
+  /* four fingers, three phalanges each */
+  const LEN=[[0.031,0.023,0.017],[0.035,0.025,0.018],[0.033,0.024,0.017],[0.027,0.020,0.015]];
+  const RAD=[0.0090,0.0084,0.0078,0.0070];
   for(let i=0;i<4;i++){
-    const f=new T.Group();
-    f.position.set(-0.026+i*0.0175,-0.088,0.0);
-    f.rotation.z=(i-1.5)*0.05;
-    const s1=new T.Mesh(new T.CapsuleGeometry(0.0072,0.020,2,6),M.skin);
-    s1.position.y=-0.013;s1.castShadow=true;f.add(s1);
-    const j=new T.Group();
-    j.position.y=-0.027;j.rotation.x=-0.35;f.add(j);
-    const s2=new T.Mesh(new T.CapsuleGeometry(0.0062,0.014+lens[i]*0.3,2,6),M.skin);
-    s2.position.y=-0.012;s2.castShadow=true;j.add(s2);
-    hand.add(f);
-    fingers.push({f:f,j:j});
+    const base=new T.Group();
+    base.position.set(-0.0285+i*0.0190,-0.094,0);
+    base.rotation.z=(i-1.5)*0.045;
+    hand.add(base);
+    const chain=[];
+    let parent=base;
+    for(let k=0;k<3;k++){
+      const seg=new T.Group();
+      if(k>0) seg.position.y=-LEN[i][k-1];
+      parent.add(seg);
+      const r=RAD[i]-k*0.0009;
+      const m=new T.Mesh(new T.CapsuleGeometry(r,LEN[i][k],2,6),M.skin);
+      m.position.y=-LEN[i][k]*0.5;
+      m.castShadow=true;
+      seg.add(m);
+      if(detailed&&k<2){
+        const kn=new T.Mesh(new T.SphereGeometry(r+0.0016,7,6),M.skin);
+        kn.castShadow=true;
+        seg.add(kn);
+      }
+      chain.push(seg);
+      parent=seg;
+    }
+    fingers.push({chain:chain});
   }
+
+  /* opposed thumb: two phalanges */
   const th=new T.Group();
-  th.position.set(side*0.032,-0.045,0.012);
-  th.rotation.set(-0.5,0,side*1.0);
-  const ts=new T.Mesh(new T.CapsuleGeometry(0.0085,0.026,2,6),M.skin);
-  ts.position.y=-0.017;ts.castShadow=true;
-  th.add(ts);
+  th.position.set(side*0.034,-0.040,0.009);
+  th.rotation.set(-0.55,0,side*1.05);
   hand.add(th);
+  const thChain=[];
+  let p2=th;
+  for(let k=0;k<2;k++){
+    const seg=new T.Group();
+    if(k>0) seg.position.y=-0.026;
+    p2.add(seg);
+    const m=new T.Mesh(new T.CapsuleGeometry(0.0094-k*0.0011,0.025,2,6),M.skin);
+    m.position.y=-0.0125;
+    m.castShadow=true;
+    seg.add(m);
+    thChain.push(seg);
+    p2=seg;
+  }
+
   hand.userData.fingers=fingers;
-  hand.userData.thumb=th;
+  hand.userData.thumb=thChain;
   return hand;
 }
+
 function animateHand(hand,curl){
   if(!hand||!hand.userData||!hand.userData.fingers)return;
   const fs=hand.userData.fingers;
   for(let i=0;i<fs.length;i++){
-    fs[i].f.rotation.x=-curl*(0.55+i*0.13);
-    fs[i].j.rotation.x=-0.30-curl*0.55;
+    const ch=fs[i].chain;
+    ch[0].rotation.x=-curl*0.50;
+    ch[1].rotation.x=-curl*0.80;
+    ch[2].rotation.x=-curl*0.55;
   }
-  if(hand.userData.thumb) hand.userData.thumb.rotation.x=-0.45-curl*0.45;
+  const th=hand.userData.thumb;
+  if(th){ th[0].rotation.x=-curl*0.35; th[1].rotation.x=-curl*0.55; }
 }
 
 function buildCharacter(){
@@ -55505,8 +55556,8 @@ function buildCharacter(){
   hips.add(v);
 
   /* --- neck & head --- */
-  const neck=new T.Mesh(new T.CylinderGeometry(0.052,0.062,0.10,14),M.skin);
-  neck.position.y=0.505;neck.castShadow=true;hips.add(neck);
+  const neck=new T.Mesh(new T.CylinderGeometry(0.050,0.064,0.13,14),M.skin);
+  neck.position.y=0.515;neck.castShadow=true;hips.add(neck);
 
   const head=new T.Group();
   head.position.y=0.585;
@@ -55597,8 +55648,8 @@ function buildCharacter(){
     wrist.position.y=-0.30;
     elbow.add(wrist);
 
-    const hand=buildHand(s);
-    hand.scale.setScalar(1.12);
+    const hand=buildHand(s,true);
+    hand.scale.setScalar(0.94);
     wrist.add(hand);
 
     arms[key]={shoulder:shoulder,elbow:elbow,wrist:wrist,hand:hand};
@@ -56018,7 +56069,7 @@ for(let i=0;i<72;i++){
     mesh.setMatrixAt(i,lodDummy.matrix);
     const f={mesh:mesh,idx:i,m:lodDummy.matrix.clone()};
     lodAdd({x:w.x,z:w.z,gh:w.gh,kind:'well',far:f,prefab:w.group,nearR:9});
-    w.group.visible=false;
+    w.group.visible=true;
     i++;
   }
   mesh.count=i;
@@ -56615,8 +56666,8 @@ function update(dt){
 
   player3.arms.L.shoulder.rotation.x=-s1*0.52*amp-0.11;
   player3.arms.R.shoulder.rotation.x=-s2*0.52*amp-0.11;
-  player3.arms.L.shoulder.rotation.z=-(0.34+0.05*amp);
-  player3.arms.R.shoulder.rotation.z=(0.34+0.05*amp);
+  player3.arms.L.shoulder.rotation.z=-(0.27+0.04*amp);
+  player3.arms.R.shoulder.rotation.z=(0.27+0.04*amp);
   player3.arms.L.elbow.rotation.x=-(0.22+0.42*amp);
   player3.arms.R.elbow.rotation.x=-(0.22+0.42*amp);
 
@@ -56675,12 +56726,8 @@ function update(dt){
   if(grassShader&&grassShader.uniforms.uTime)grassShader.uniforms.uTime.value=elapsed;
   GRASS_PLAYER.value.set(player.x,player.z);
   updateNPCs(elapsed);
-  const dSanc=Math.hypot(player.x-SX,player.z-SY);
-  const sancReal=dSanc<55;
-  if(sanctum.visible!==sancReal){
-    sanctum.visible=sancReal;
-    sanctumPicMesh.visible=!sancReal;
-  }
+  if(!sanctum.visible)sanctum.visible=true;
+  if(sanctumPicMesh.visible)sanctumPicMesh.visible=false;
   updateLOD(player.x,player.z);
   updateDust(dt);
   updateMeasure();
