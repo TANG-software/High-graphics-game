@@ -866,16 +866,26 @@ function wellPicture(){
 }
 const picWell=wellPicture();
 
+/* ---------- angular cull: only 1.5x the FOV is drawn ---------- */
+const CULL_UNI={value:1.15};
+function updateCullAngle(){
+  const halfV=camera.fov*Math.PI/180/2;
+  const halfH=Math.atan(Math.tan(halfV)*camera.aspect);
+  CULL_UNI.value=halfH*1.5;
+}
+
 /* ---------- billboard material: the picture always faces you ---------- */
 function billboardMat(tex){
   const m=new T.MeshBasicMaterial({map:tex,alphaTest:0.44,side:T.DoubleSide,fog:true});
   m.onBeforeCompile=function(sh){
-    sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',[
+    sh.uniforms.uCull=CULL_UNI;
+    sh.vertexShader='uniform float uCull;\n'+sh.vertexShader.replace('#include <project_vertex>',[
       'vec4 mvPosition = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0);',
       'float bsx = length(instanceMatrix[0].xyz);',
       'float bsy = length(instanceMatrix[1].xyz);',
       'mvPosition.xy += position.xy * vec2(bsx, bsy);',
-      'gl_Position = projectionMatrix * mvPosition;'
+      'float bang = abs(atan(mvPosition.x, -mvPosition.z));',
+      'gl_Position = (bang > uCull) ? vec4(2.0,2.0,2.0,1.0) : projectionMatrix * mvPosition;'
     ].join('\n'));
   };
   m.customProgramCacheKey=function(){return 'bbpic';};
@@ -1210,7 +1220,11 @@ function updateLOD(px,pz){
       nearNow.set(o,makeNearObject(o));
     }
   }
+  const fx=-Math.sin(camYaw), fz=-Math.cos(camYaw);
   nearNow.forEach(function(g,o){
+    const vx=o.x-camera.position.x, vz=o.z-camera.position.z;
+    const ang=Math.abs(Math.atan2(vx*fz-vz*fx, vx*fx+vz*fz));
+    if(g.visible!==(ang<=CULL_UNI.value)) g.visible=(ang<=CULL_UNI.value);
     const dx=o.x-px, dz=o.z-pz;
     const R=o.nearR||NEAR_M;
     if(!want[o.id] && (dx*dx+dz*dz)>R*R*1.6){
@@ -1249,12 +1263,16 @@ const grassMat=new T.MeshStandardMaterial({
 let grassShader=null;
 grassMat.onBeforeCompile=function(sh){
   sh.uniforms.uTime={value:0};
-  sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+  sh.uniforms.uCull=CULL_UNI;
+  sh.vertexShader='uniform float uTime;\nuniform float uCull;\n'+sh.vertexShader.replace('#include <begin_vertex>',
     ['#include <begin_vertex>',
      'float sway = sin(uTime*1.7 + instanceMatrix[3][0]*0.8 + instanceMatrix[3][2]*0.55);',
      'float bend = max(0.0, position.y) * 0.34;',
      'transformed.x += sway * bend;',
      'transformed.z += cos(uTime*1.3 + instanceMatrix[3][0]*0.6 + instanceMatrix[3][2]*0.9) * bend * 0.6;'
+    ].join('\n')).replace('#include <project_vertex>',
+    ['#include <project_vertex>',
+     'if(abs(atan(mvPosition.x, -mvPosition.z)) > uCull) gl_Position = vec4(2.0,2.0,2.0,1.0);'
     ].join('\n'));
   grassShader=sh;
 };
@@ -2040,6 +2058,7 @@ canvas.addEventListener('pointercancel',endPointer);
 window.addEventListener('resize',()=>{
   camera.aspect=window.innerWidth/window.innerHeight;
   camera.updateProjectionMatrix();
+  updateCullAngle();
   renderer.setSize(window.innerWidth,window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
   bigmapEl.width=window.innerWidth;bigmapEl.height=window.innerHeight;
@@ -2642,7 +2661,7 @@ function updateDebug(){
     'FPS '+fps+' · '+renderer.info.render.calls+' calls · '+((renderer.info.render.triangles/1000)|0)+'k tris<br>'+
     'chunks '+st.visible+' drawn / '+st.culled+' culled · nearest solid '+st.nearest.toFixed(1)+' m<br>'+
     'coord '+Math.round(player.x/UNIT)+','+Math.round(player.z/UNIT)+' (1 step = 0.5 m) · steps '+stepCount+'<br>'+
-    'real 3D within '+NEAR_UNITS+' steps: '+LOD_STATS.near+' objects · the rest are pictures'+
+    'real 3D within '+NEAR_UNITS+' steps: '+LOD_STATS.near+' objects · drawn cone ±'+Math.round(CULL_UNI.value*180/Math.PI)+'° (1.5× FOV)'+
     (measure?' · measure '+Math.hypot(player.x-measure.x,player.z-measure.z).toFixed(1)+' m':'');
 }
 const chipEl=document.getElementById('measureChip');
@@ -2812,6 +2831,7 @@ invAdd('IT_LOG_02');
 invAdd('IT_LEAF_04');
 invAdd('IT_LAMP_05');
 
+updateCullAngle();
 applySettings();
 
 /* ==========================================================
@@ -3044,7 +3064,7 @@ window.__KCC={player,camera,scene,renderer,player3,trees:trees,
   pushOut:pushOut,nearestSolid:nearestSolid,distUpdate:distUpdate,
   toggleInventory:toggleInventory,toggleMeasure:toggleMeasure,toggleDebug:toggleDebug,
   get solids(){return solidCount;},get steps(){return stepCount;},
-  get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},
+  get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},CULL_UNI:CULL_UNI,
   get lodObjs(){return LOD_OBJS.length;},lodQuery:lodQuery,lodGrid:lodGrid,updateLOD:updateLOD,
   get measure(){return measure;},
   setCam:function(y,p,d){camYaw=y;camPitch=p;camDistTarget=d;camDist=d;snapCam=true;},

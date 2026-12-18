@@ -35,6 +35,8 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Inventory** — 40 slots filled by item *size*, not count: size 1 = 1 slot … size 4 = 4 slots in one row. Each item carries an internal ID string (`IT_STONE_01`, `IT_LOG_02`, …) that is never shown in the interface.
 
+**Render cone** — nothing is drawn outside **1.5× the horizontal field of view**, equally to the left and right of where the camera looks. Pictures and grass are culled in the vertex shader (collapsed to zero size before rasterising); the real 3D objects near you are hidden on the CPU by the same angle. The ground, road and sky always draw.
+
 **Distance system** — the world is split into 120 m chunks, each with a live distance and tier (near / mid / in-draw / culled), plus a marker-based measuring tool.
 
 **Settings** — graphics preset (Low / Med / High / Ultra), shadows, reflections, animations and on-screen controls. Saved to the device.
