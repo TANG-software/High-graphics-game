@@ -53748,7 +53748,15 @@ function ctex(c,rx,ry,srgb){
 /* ==========================================================
    1. WORLD LAYOUT  (generated in "map units", scaled to metres)
    ========================================================== */
-const W=9600,H=9600;                 // map units
+const W=9600,H=9600;
+const MTN={x:1900,z:420,r:430,peak:62};
+function mountainH(x,z){
+  const d=Math.hypot(x-MTN.x,z-MTN.z);
+  if(d>MTN.r) return 0;
+  const t=1-d/MTN.r;
+  return MTN.peak*Math.pow(t,1.9)*(0.82+0.18*Math.sin(x*0.05)*Math.cos(z*0.06));
+}
+                 // map units
 const SXm=6600,SYm=3150,SANCT_Rm=840;
 const U=0.25;                        // map units -> metres
 const WORLD=W*U;                     // 2400 m
@@ -53859,14 +53867,21 @@ for(let gy=0;gy<H;gy+=TCELL){
     const small=fbm(jx/420,jy/420,23,3);
     const dens=big*.62+small*.38;
     if(dens<0.458) continue;
+    if(mountainH(jx*U,jy*U)>6) continue;
     if(maskAt(roadMask,jx,jy)||maskAt(clearMask,jx,jy)) continue;
     const nearEdge=clamp((dens-0.458)/0.09,0,1);
     if(hash2(gx,gy,31)>0.34+nearEdge*0.60) continue;
     const r=18+hash2(gx,gy,41)*30;
     const t=hash2(gx,gy,53);
     const kk=hash2(gx,gy,53);
-    const kind=kk<0.055?4:(kk<0.135?3:(t<0.60?0:(t<0.86?1:2)));
-    trees.push({x:jx,y:jy,r,type:kind,v:Math.floor(hash2(gx,gy,67)*3)});
+    const kind=kk<0.035?4:(kk<0.125?3:(t<0.60?0:(t<0.86?1:2)));
+    /* living broadleaf trees carry a species with its own yield */
+    let sp=0;
+    if(kind===0){
+      const q=hash2(gx,gy,71);
+      sp=q<0.10?1:(q<0.18?2:(q<0.26?3:(q<0.34?4:0)));
+    }
+    trees.push({x:jx,y:jy,r,type:kind,sp:sp,v:Math.floor(hash2(gx,gy,67)*3)});
   }
 }
 for(let i=0;i<3000;i++){
@@ -53878,7 +53893,7 @@ for(let i=0;i<3000;i++){
   else if(side===2){x=hash2(i,17,97)*W;y=d;}
   else {x=hash2(i,19,101)*W;y=H-d;}
   if(maskAt(roadMask,x,y)||maskAt(clearMask,x,y)) continue;
-  trees.push({x,y,r:22+hash2(i,23,103)*26,type:hash2(i,41,109)<0.12?3:1,v:Math.floor(hash2(i,29,107)*3)});
+  trees.push({x,y,r:22+hash2(i,23,103)*26,type:hash2(i,41,109)<0.12?3:1,sp:0,v:Math.floor(hash2(i,29,107)*3)});
 }
 
 /* lone trees standing out in the meadows */
@@ -54263,7 +54278,7 @@ function groundH(x,z){
   if(maskAt(clearMask,ux,uz)) return 0.02;
   const a=(fbm(x/150,z/150,5,3)-0.5)*2.4;
   const b=(fbm(x/38,z/38,7,2)-0.5)*0.45;
-  return a+b;
+  return a+b+mountainH(x,z);
 }
 
 const TSEG=280;
@@ -54525,7 +54540,9 @@ const HERBS=[];
     const px=hash2(p,21,431)*W*U, pz=hash2(p,23,433)*H*U;
     if(maskAt(roadMask,px/U,pz/U)||maskAt(clearMask,px/U,pz/U)) continue;
     const dens=fbm(px/220,pz/220,61,3);
-    if(dens>0.62) continue;
+    const md=Math.hypot(px-MTN.x,pz-MTN.z);
+    if(md<MTN.r*1.15&&md>MTN.r*0.62&&mountainH(px,pz)<3){ /* foot of the mountain: dense herbs */ }
+    else if(dens>0.62) continue;
     const n=9+((hash2(p,25,437)*9)|0);
     for(let k=0;k<n;k++){
       const a=hash2(p*31+k,27,439)*TAU;
@@ -54936,7 +54953,7 @@ let nBroad=0,nPine=0,nBush=0,nDead=0;
 for(const t of trees){
   if(t.type===0||t.type===4)nBroad++;
   else if(t.type===1)nPine++;
-  else if(t.type===3)nDead++;
+  else if(t.type===3||t.type===4)nDead++;
   else nBush++;
 }
 
@@ -54985,9 +55002,8 @@ const goldMat3=farCullMaterial(new T.MeshStandardMaterial({
   map:texLeafC,alphaTest:0.42,side:T.DoubleSide,roughness:0.55,metalness:0.25,
   emissive:0x3a2a06,emissiveIntensity:0.35
 }));
-const goldMesh3=new T.InstancedMesh(canopyGeos[2],goldMat3,nBroad+8);
 const deadMesh3=new T.InstancedMesh(trunkGeo3,trunkMat3,nDead+8);
-goldMesh3.castShadow=true;deadMesh3.castShadow=true;
+deadMesh3.castShadow=true;
 trunkMesh3.castShadow=true;trunkMesh3.receiveShadow=true;
 for(const m of leafMeshes3){m.castShadow=true;m.receiveShadow=true;}
 for(const m of firMeshes){m.castShadow=true;m.receiveShadow=true;}
@@ -55072,7 +55088,7 @@ const ZERO=new T.Matrix4().makeScale(0,0,0);
 
 function buildTrees(density){
   const li=[0,0,0], fi=[0,0];
-  let ti=0, bi=0, di=0, gi=0;
+  let ti=0, bi=0, di=0;
   for(const t of trees){
     if(density<0.999 && hash2((t.x*7)|0,(t.y*7)|0,777)>density) continue;
     const gy=groundH(t.x,t.y);
@@ -55099,15 +55115,13 @@ function buildTrees(density){
       continue;
     }
     if(t.type===4){
-      const rad=t.r*0.85+1.2;
-      dummy.position.set(t.x,gy+hgt*0.16,t.y);
-      dummy.rotation.set(0,ry,0);
-      dummy.scale.set(rad,hgt*0.78,rad);
+      /* fallen tree: the trunk lies on the ground */
+      const len=hgt*0.55;
+      dummy.position.set(t.x,gy+tr*2.2,t.y);
+      dummy.rotation.set(0,ry,Math.PI/2);
+      dummy.scale.set(tr*2.6,len,tr*2.6);
       dummy.updateMatrix();
-      goldMesh3.setMatrixAt(gi++,dummy.matrix);
-      const v=hash2(t.x|0,t.y|0,29);
-      col.setHSL(0.11+v*0.03,0.62+v*0.12,0.50+v*0.12);
-      goldMesh3.setColorAt(gi-1,col);
+      deadMesh3.setMatrixAt(di++,dummy.matrix);
       continue;
     }
     if(isPine){
@@ -55126,6 +55140,7 @@ function buildTrees(density){
     }else{
       const k=isBush?1:((hash2(t.x|0,t.y|0,29)*3)|0);
       const mesh=isBush?bushMesh3:leafMeshes3[k];
+      const SPECIES=t.sp||0;
       const rad=isBush?(t.r*0.55):(t.r*0.85+1.2);
       const chh=isBush?(t.r*0.7):(hgt*0.78);
       dummy.position.set(t.x,gy+(isBush?0:hgt*0.16),t.y);
@@ -55141,7 +55156,11 @@ function buildTrees(density){
       }else{
         mesh.setMatrixAt(li[k],dummy.matrix);
         const v=hash2(t.x|0,t.y|0,29);
-        col.setHSL(0.245+v*0.055,0.22+v*0.16,0.46+v*0.16);
+        if(SPECIES===1) col.setHSL(0.09+v*0.04,0.55,0.46+v*0.10);      /* fruit: warm orange */
+        else if(SPECIES===2) col.setHSL(0.20+v*0.03,0.45,0.48+v*0.10);  /* vegetable: fresh green */
+        else if(SPECIES===3) col.setHSL(0.15+v*0.03,0.38,0.56+v*0.10);  /* jadi-buti: pale */
+        else if(SPECIES===4) col.setHSL(0.36+v*0.03,0.40,0.30+v*0.10);  /* neem: deep blue-green */
+        else col.setHSL(0.245+v*0.055,0.22+v*0.16,0.46+v*0.16);
         mesh.setColorAt(li[k],col);
         li[k]++;
       }
@@ -55151,15 +55170,15 @@ function buildTrees(density){
   for(let k=0;k<3;k++) leafMeshes3[k].count=li[k];
   for(let k=0;k<2;k++) firMeshes[k].count=fi[k];
   bushMesh3.count=bi;
-  deadMesh3.count=di;goldMesh3.count=gi;
-  for(const m of [trunkMesh3,bushMesh3,deadMesh3,goldMesh3].concat(leafMeshes3,firMeshes)){
+  deadMesh3.count=di;
+  for(const m of [trunkMesh3,bushMesh3,deadMesh3].concat(leafMeshes3,firMeshes)){
     m.instanceMatrix.needsUpdate=true;
     if(m.instanceColor)m.instanceColor.needsUpdate=true;
     m.frustumCulled=false;
   }
 }
 buildTrees(1);
-for(const m of [trunkMesh3,bushMesh3,deadMesh3,goldMesh3].concat(leafMeshes3,firMeshes)) scene.add(m);
+for(const m of [trunkMesh3,bushMesh3,deadMesh3].concat(leafMeshes3,firMeshes)) scene.add(m);
 
 
 /* huts */
@@ -56500,7 +56519,12 @@ function pushOut(x,z,pr){
 /* --- fill the solid world --- */
 for(const t of trees){
   if(t.type===2) addSolid(t.x,t.y,0.40,'bush');
-  else addSolid(t.x,t.y,0.30+t.r*0.016,t.type===3?'deadtree':(t.type===4?'goldtree':'tree'));
+  else{
+    const kd=t.type===3?'deadtree':(t.type===4?'fallen':'tree');
+    addSolid(t.x,t.y,0.30+t.r*0.016,kd);
+    const last=solidGrid.get(((t.x/SOLID_CELL)|0)+','+((t.y/SOLID_CELL)|0));
+    if(last&&last.length) last[last.length-1].sp=t.sp||0;
+  }
 }
 for(const p of props){
   if(p.kind==='hut') addSolid(p.x,p.y,p.s*3.0*0.88,'hut');
@@ -56567,6 +56591,38 @@ const crates=[];
   mesh.instanceMatrix.needsUpdate=true;
   scene.add(mesh);
   lodRegisterCrates(crates);
+})();
+
+/* ---------- rocks of the mountain ---------- */
+(function(){
+  const geo=new T.IcosahedronGeometry(1,1);
+  const mat=new T.MeshStandardMaterial({color:0x8e8a80,roughness:0.85,metalness:0.02,flatShading:true,map:texStone});
+  const list=[];
+  for(let i=0;i<260;i++){
+    const a=hash2(i,61,501)*TAU;
+    const d=Math.pow(hash2(i,63,503),0.6)*MTN.r*1.05;
+    const x=MTN.x+Math.cos(a)*d, z=MTN.z+Math.sin(a)*d;
+    if(x<10||z<10||x>WORLD-10||z>WORLD-10) continue;
+    if(maskAt(roadMask,x/U,z/U)) continue;
+    list.push({x:x,z:z,s:0.8+hash2(i,65,505)*3.4,r:hash2(i,67,507)});
+  }
+  const mesh=new T.InstancedMesh(geo,farCullMaterial(mat),list.length+2);
+  mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
+  for(let i=0;i<list.length;i++){
+    const o=list[i], gy=groundH(o.x,o.z);
+    dummy.position.set(o.x,gy+o.s*0.42,o.z);
+    dummy.rotation.set(o.r*0.4,o.r*TAU,o.r*0.3);
+    dummy.scale.set(o.s*1.25,o.s*0.8,o.s*1.1);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i,dummy.matrix);
+    col.setHSL(0.10,0.06,0.45+o.r*0.18);
+    mesh.setColorAt(i,col);
+    addSolid(o.x,o.z,o.s*0.85,'rock');
+  }
+  mesh.count=list.length;
+  mesh.instanceMatrix.needsUpdate=true;
+  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  scene.add(mesh);
 })();
 
 /* ---------- B. distance measurement system ---------- */
@@ -56763,7 +56819,11 @@ const ITEM_DEFS={
   'IT_AXE_13':  {name:'Stone Axe',   size:2,icon:iconData('axe')},
   'IT_SWORD_14':{name:'Wooden Sword',size:2,icon:iconData('sword')},
   'IT_BED_15':  {name:'Straw Bed',   size:4,icon:iconData('bed')},
-  'IT_TORCH_16':{name:'Torch',       size:1,icon:iconData('torch')}
+  'IT_TORCH_16':{name:'Torch',       size:1,icon:iconData('torch')},
+  'IT_FRUIT_17':{name:'Tree Fruit',  size:1,icon:iconData('berry'),food:14},
+  'IT_VEG_18':  {name:'Tree Vegetable',size:1,icon:iconData('leaf'),food:10},
+  'IT_JADI_19': {name:'Jadi-Buti',   size:1,icon:iconData('leaf'),food:8},
+  'IT_NEEM_20': {name:'Neem Leaf',   size:1,icon:iconData('leaf'),food:6}
 };
 const INV_COLS=8, INV_ROWS=5, INV_SIZE=INV_COLS*INV_ROWS;
 const inv={slots:new Array(INV_SIZE).fill(null),items:[]};
@@ -56853,11 +56913,16 @@ function tryPickup(){
     if(invAdd('IT_WOOD_08')) toast('Chopped dead wood · +1'); else toast('No room for wood');
     return;
   }
-  if(near.s.kind==='goldtree'){
-    if(invAdd('IT_GOLD_09')) toast('Golden wood · +1'); else toast('No room for golden wood');
+  if(near.s.kind==='fallen'){
+    if(invAdd('IT_WOOD_08')) toast('Cut the fallen tree · +1 wood'); else toast('No room for wood');
     return;
   }
   if(near.s.kind==='tree'){
+    const sp=near.s.sp||0;
+    if(sp===1){ toast(invAdd('IT_FRUIT_17')?'Picked tree fruit':'No room'); return; }
+    if(sp===2){ toast(invAdd('IT_VEG_18')?'Picked a tree vegetable':'No room'); return; }
+    if(sp===3){ toast(invAdd('IT_JADI_19')?'Gathered jadi-buti':'No room'); return; }
+    if(sp===4){ toast(invAdd('IT_NEEM_20')?'Picked neem leaves':'No room'); return; }
     toast('A living tree — the skill cannot cut it');
     return;
   }

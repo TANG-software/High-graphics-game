@@ -43,7 +43,11 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Crafting** — Stone Axe, Wooden Sword, Torch and Straw Bed, built from Cut Wood, Plant Fibre and Grey Stone.
 
-**Golden and dried trees** — about 5.5 % of the forest is golden and 8 % is dried and broken. The skill can only cut **dead or golden** trees; living green trees refuse.
+**Fallen and dried trees** — about 3.5 % of the forest is fallen (a log lying on the ground) and 9 % is dried and broken. Only those give **Cut Wood**; living trees refuse the skill.
+
+**Tree species** — living broadleaf trees carry a species with its own yield: **fruit trees** (10 %), **vegetable trees** (8 %), **jadi-buti** medicinal trees (8 %) and **neem** (8 %); the rest are plain shade trees that cannot be cut.
+
+**The mountain** — a 62 m peak in the north-east with rocky boulders on its slopes and at its foot. Herbs and shrubs grow thickest in a ring around the base of the mountain.
 
 **Herbs and flowers** — 21,349 herb plants in 2,400 wild patches, each a leafy stalk cluster with two small glossy pink flowers (low roughness plus a faint emissive so they catch the light).
 
