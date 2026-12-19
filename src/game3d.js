@@ -154,7 +154,9 @@ for(let gy=0;gy<H;gy+=TCELL){
     if(hash2(gx,gy,31)>0.34+nearEdge*0.60) continue;
     const r=18+hash2(gx,gy,41)*30;
     const t=hash2(gx,gy,53);
-    trees.push({x:jx,y:jy,r,type:t<0.60?0:(t<0.86?1:2),v:Math.floor(hash2(gx,gy,67)*3)});
+    const kk=hash2(gx,gy,53);
+    const kind=kk<0.055?4:(kk<0.135?3:(t<0.60?0:(t<0.86?1:2)));
+    trees.push({x:jx,y:jy,r,type:kind,v:Math.floor(hash2(gx,gy,67)*3)});
   }
 }
 for(let i=0;i<3000;i++){
@@ -166,7 +168,7 @@ for(let i=0;i<3000;i++){
   else if(side===2){x=hash2(i,17,97)*W;y=d;}
   else {x=hash2(i,19,101)*W;y=H-d;}
   if(maskAt(roadMask,x,y)||maskAt(clearMask,x,y)) continue;
-  trees.push({x,y,r:22+hash2(i,23,103)*26,type:1,v:Math.floor(hash2(i,29,107)*3)});
+  trees.push({x,y,r:22+hash2(i,23,103)*26,type:hash2(i,41,109)<0.12?3:1,v:Math.floor(hash2(i,29,107)*3)});
 }
 
 /* lone trees standing out in the meadows */
@@ -1220,9 +1222,12 @@ function canopyGeo(seed,n){
   return g;
 }
 
-let nBroad=0,nPine=0,nBush=0;
+let nBroad=0,nPine=0,nBush=0,nDead=0;
 for(const t of trees){
-  if(t.type===0)nBroad++;else if(t.type===1)nPine++;else nBush++;
+  if(t.type===0||t.type===4)nBroad++;
+  else if(t.type===1)nPine++;
+  else if(t.type===3)nDead++;
+  else nBush++;
 }
 
 const trunkGeo3=new T.CylinderGeometry(0.10,0.26,1,5,1);
@@ -1266,6 +1271,13 @@ const firMeshes=[
   new T.InstancedMesh(firGeos[1],firMat3,nPine+4)
 ];
 const bushMesh3=new T.InstancedMesh(canopyGeos[1],leafMat3b,nBush+4);
+const goldMat3=farCullMaterial(new T.MeshStandardMaterial({
+  map:texLeafC,alphaTest:0.42,side:T.DoubleSide,roughness:0.55,metalness:0.25,
+  emissive:0x3a2a06,emissiveIntensity:0.35
+}));
+const goldMesh3=new T.InstancedMesh(canopyGeos[2],goldMat3,nBroad+8);
+const deadMesh3=new T.InstancedMesh(trunkGeo3,trunkMat3,nDead+8);
+goldMesh3.castShadow=true;deadMesh3.castShadow=true;
 trunkMesh3.castShadow=true;trunkMesh3.receiveShadow=true;
 for(const m of leafMeshes3){m.castShadow=true;m.receiveShadow=true;}
 for(const m of firMeshes){m.castShadow=true;m.receiveShadow=true;}
@@ -1350,7 +1362,7 @@ const ZERO=new T.Matrix4().makeScale(0,0,0);
 
 function buildTrees(density){
   const li=[0,0,0], fi=[0,0];
-  let ti=0, bi=0;
+  let ti=0, bi=0, di=0, gi=0;
   for(const t of trees){
     if(density<0.999 && hash2((t.x*7)|0,(t.y*7)|0,777)>density) continue;
     const gy=groundH(t.x,t.y);
@@ -1367,6 +1379,27 @@ function buildTrees(density){
       trunkMesh3.setMatrixAt(ti++,dummy.matrix);
     }
 
+    if(t.type===3){
+      /* dried, broken tree: bare trunk, a couple of stubs, no crown */
+      dummy.position.set(t.x,gy-0.1,t.y);
+      dummy.rotation.set(0.05,ry,0.04);
+      dummy.scale.set(tr*2.6,hgt*0.72,tr*2.6);
+      dummy.updateMatrix();
+      deadMesh3.setMatrixAt(di++,dummy.matrix);
+      continue;
+    }
+    if(t.type===4){
+      const rad=t.r*0.85+1.2;
+      dummy.position.set(t.x,gy+hgt*0.16,t.y);
+      dummy.rotation.set(0,ry,0);
+      dummy.scale.set(rad,hgt*0.78,rad);
+      dummy.updateMatrix();
+      goldMesh3.setMatrixAt(gi++,dummy.matrix);
+      const v=hash2(t.x|0,t.y|0,29);
+      col.setHSL(0.11+v*0.03,0.62+v*0.12,0.50+v*0.12);
+      goldMesh3.setColorAt(gi-1,col);
+      continue;
+    }
     if(isPine){
       const k=(hash2(t.x|0,t.y|0,41)*2)|0;
       const mesh=firMeshes[k];
@@ -1408,14 +1441,15 @@ function buildTrees(density){
   for(let k=0;k<3;k++) leafMeshes3[k].count=li[k];
   for(let k=0;k<2;k++) firMeshes[k].count=fi[k];
   bushMesh3.count=bi;
-  for(const m of [trunkMesh3,bushMesh3].concat(leafMeshes3,firMeshes)){
+  deadMesh3.count=di;goldMesh3.count=gi;
+  for(const m of [trunkMesh3,bushMesh3,deadMesh3,goldMesh3].concat(leafMeshes3,firMeshes)){
     m.instanceMatrix.needsUpdate=true;
     if(m.instanceColor)m.instanceColor.needsUpdate=true;
     m.frustumCulled=false;
   }
 }
 buildTrees(1);
-for(const m of [trunkMesh3,bushMesh3].concat(leafMeshes3,firMeshes)) scene.add(m);
+for(const m of [trunkMesh3,bushMesh3,deadMesh3,goldMesh3].concat(leafMeshes3,firMeshes)) scene.add(m);
 
 
 /* huts */
@@ -2498,6 +2532,8 @@ window.addEventListener('keydown',e=>{
   if(e.key==='e'||e.key==='E'){e.preventDefault();tryPickup();return;}
   if(e.key==='f'||e.key==='F'){e.preventDefault();toggleMeasure();return;}
   if(e.key==='F3'){e.preventDefault();toggleDebug();return;}
+  if(e.key==='c'||e.key==='C'){e.preventDefault();toggleCraft();return;}
+  if(e.key==='r'||e.key==='R'){e.preventDefault();if(VIT.dead){VIT.dead=false;VIT.health=40;toast('You get up');}return;}
   keys[e.key.toLowerCase()]=true;
   if(e.key.startsWith('Arrow'))e.preventDefault();
 });
@@ -2754,7 +2790,7 @@ function pushOut(x,z,pr){
 /* --- fill the solid world --- */
 for(const t of trees){
   if(t.type===2) addSolid(t.x,t.y,0.40,'bush');
-  else addSolid(t.x,t.y,0.30+t.r*0.016,'tree');
+  else addSolid(t.x,t.y,0.30+t.r*0.016,t.type===3?'deadtree':(t.type===4?'goldtree':'tree'));
 }
 for(const p of props){
   if(p.kind==='hut') addSolid(p.x,p.y,p.s*3.0*0.88,'hut');
@@ -2959,6 +2995,37 @@ function iconData(kind){
     g.strokeStyle='#8a6c2c';g.lineWidth=3;g.stroke();
     g.fillStyle='#f0dca0';g.beginPath();g.arc(48,46,11,0,TAU);g.fill();
     g.strokeStyle='#8a6c2c';g.lineWidth=3;g.beginPath();g.arc(48,46,11,0,TAU);g.stroke();
+  }else if(kind==='gold'){
+    g.fillStyle='#8a6a22';g.fillRect(16,30,64,38);
+    g.fillStyle='#d8b350';g.fillRect(16,30,64,12);
+    g.fillStyle='#f0d68a';g.beginPath();g.ellipse(80,49,10,19,0,0,TAU);g.fill();
+    g.strokeStyle='#a8862c';g.lineWidth=2;g.beginPath();g.ellipse(80,49,5,9,0,0,TAU);g.stroke();
+  }else if(kind==='berry'){
+    g.fillStyle='#e0578f';g.beginPath();g.arc(48,58,24,0,TAU);g.fill();
+    g.fillStyle='#ff9ec4';g.beginPath();g.arc(40,50,9,0,TAU);g.fill();
+    g.fillStyle='#4a6b2c';g.beginPath();g.ellipse(48,26,10,5,0,0,TAU);g.fill();
+  }else if(kind==='rot'){
+    g.fillStyle='#6b5a3a';g.beginPath();g.arc(48,58,24,0,TAU);g.fill();
+    g.fillStyle='#4a3f28';g.beginPath();g.arc(42,64,8,0,TAU);g.arc(58,50,6,0,TAU);g.fill();
+    g.fillStyle='#8a7a4a';g.beginPath();g.arc(38,48,6,0,TAU);g.fill();
+  }else if(kind==='axe'){
+    g.fillStyle='#8a6338';g.fillRect(44,26,9,60);
+    g.fillStyle='#a8a292';g.beginPath();g.moveTo(46,26);g.lineTo(78,34);g.lineTo(74,56);g.lineTo(46,50);g.closePath();g.fill();
+    g.strokeStyle='#6f6a5c';g.lineWidth=2;g.stroke();
+  }else if(kind==='sword'){
+    g.fillStyle='#8a6338';g.fillRect(44,64,9,24);
+    g.fillStyle='#b9a05e';g.fillRect(34,58,28,7);
+    g.fillStyle='#c9ccd2';g.beginPath();g.moveTo(48,10);g.lineTo(56,58);g.lineTo(40,58);g.closePath();g.fill();
+    g.strokeStyle='#8a8f98';g.lineWidth=2;g.stroke();
+  }else if(kind==='bed'){
+    g.fillStyle='#8a6338';g.fillRect(12,54,72,26);
+    g.fillStyle='#c9c2a8';g.fillRect(16,44,64,14);
+    g.fillStyle='#d9d2b4';g.beginPath();g.ellipse(34,44,16,9,0,0,TAU);g.fill();
+    g.strokeStyle='#6f5230';g.lineWidth=3;g.strokeRect(12,54,72,26);
+  }else if(kind==='torch'){
+    g.fillStyle='#7a5a32';g.fillRect(42,36,12,52);
+    g.fillStyle='#ffb347';g.beginPath();g.moveTo(48,6);g.quadraticCurveTo(66,30,48,38);g.quadraticCurveTo(30,30,48,6);g.fill();
+    g.fillStyle='#ffe9a8';g.beginPath();g.ellipse(48,26,6,10,0,0,TAU);g.fill();
   }else{
     g.fillStyle='#6f6a5c';
     g.beginPath();g.moveTo(36,10);g.lineTo(62,16);g.lineTo(66,84);g.lineTo(32,84);g.closePath();g.fill();
@@ -2977,7 +3044,16 @@ const ITEM_DEFS={
   'IT_LEAF_04': {name:'Leaf Sprig',   size:1,icon:iconData('leaf')},
   'IT_LAMP_05': {name:'Old Lantern',  size:1,icon:iconData('lamp')},
   'IT_RELIC_06':{name:'Sanctum Relic',size:3,icon:iconData('relic')},
-  'IT_MONO_07': {name:'Monolith Shard',size:4,icon:iconData('mono')}
+  'IT_MONO_07': {name:'Monolith Shard',size:4,icon:iconData('mono')},
+  'IT_WOOD_08': {name:'Cut Wood',    size:2,icon:iconData('log')},
+  'IT_GOLD_09': {name:'Golden Wood', size:2,icon:iconData('gold')},
+  'IT_FIBER_10':{name:'Plant Fibre', size:1,icon:iconData('leaf')},
+  'IT_BERRY_11':{name:'Pink Berry',  size:1,icon:iconData('berry'),food:12},
+  'IT_ROT_12':  {name:'Sour Rot',    size:1,icon:iconData('rot'),food:-10},
+  'IT_AXE_13':  {name:'Stone Axe',   size:2,icon:iconData('axe')},
+  'IT_SWORD_14':{name:'Wooden Sword',size:2,icon:iconData('sword')},
+  'IT_BED_15':  {name:'Straw Bed',   size:4,icon:iconData('bed')},
+  'IT_TORCH_16':{name:'Torch',       size:1,icon:iconData('torch')}
 };
 const INV_COLS=8, INV_ROWS=5, INV_SIZE=INV_COLS*INV_ROWS;
 const inv={slots:new Array(INV_SIZE).fill(null),items:[]};
@@ -3034,7 +3110,7 @@ function renderInv(){
     el.style.gridRow=(r+1);
     el.innerHTML='<img src="'+def.icon+'" draggable="false"><b>'+def.name+'</b><i>'+it.size+'</i>';
     el.title=def.name+' — '+it.size+' slot'+(it.size>1?'s':'');
-    el.addEventListener('click',function(){invDrop(it);});
+    el.addEventListener('click',function(){ if(!eatItem(it)) invDrop(it); });
     invGridEl.appendChild(el);
   }
   const cnt=document.getElementById('invCount');
@@ -3047,7 +3123,34 @@ function tryPickup(){
   if(pickupCool>0)return;
   pickupCool=0.45;
   const near=nearestSolid(player.x,player.z,NEAR_M);
+  /* plants first: pick fibre and berries from the herbs */
+  let bestHerb=null,bh=9;
+  for(let i=0;i<HERBS.length;i++){
+    const h=HERBS[i];
+    const d=Math.hypot(h.x-player.x,h.z-player.z);
+    if(d<bh){bh=d;bestHerb=h;}
+  }
+  if(bestHerb&&bh<NEAR_M&&(!near||bh<near.d+0.3)){
+    if(hash2(bestHerb.x|0,bestHerb.z|0,51)<0.5){
+      if(!invAdd('IT_BERRY_11')) toast('No room for berries'); else toast('Picked a pink berry');
+    }else{
+      if(!invAdd('IT_FIBER_10')) toast('No room for fibre'); else toast('Gathered plant fibre');
+    }
+    return;
+  }
   if(!near){toast('Nothing within reach');return;}
+  if(near.s.kind==='deadtree'){
+    if(invAdd('IT_WOOD_08')) toast('Chopped dead wood · +1'); else toast('No room for wood');
+    return;
+  }
+  if(near.s.kind==='goldtree'){
+    if(invAdd('IT_GOLD_09')) toast('Golden wood · +1'); else toast('No room for golden wood');
+    return;
+  }
+  if(near.s.kind==='tree'){
+    toast('A living tree — the skill cannot cut it');
+    return;
+  }
   if(!near.s.pickable){toast('That is solid, but not usable');return;}
   const def=ITEM_DEFS[near.s.pickable];
   const it=invAdd(near.s.pickable);
@@ -3139,6 +3242,150 @@ function chip(msg){
   if(!chipEl)return;
   chipEl.textContent=msg;
   chipEl.style.opacity=msg?'1':'0';
+}
+
+/* ==========================================================
+   12a. VITALS, SLEEP, FOOD AND CRAFTING
+   ========================================================== */
+const VIT={health:100,stamina:100,awake:0,clock:6,day:1,sleeping:false,dead:false};
+const HOUR_PER_SEC=1/60;            /* one real second = one game minute */
+
+const RECIPES=[
+  {id:'IT_AXE_13',  name:'Stone Axe',    need:{'IT_WOOD_08':2,'IT_STONE_01':1}},
+  {id:'IT_SWORD_14',name:'Wooden Sword', need:{'IT_WOOD_08':3}},
+  {id:'IT_TORCH_16',name:'Torch',        need:{'IT_WOOD_08':1,'IT_FIBER_10':1}},
+  {id:'IT_BED_15',  name:'Straw Bed',    need:{'IT_WOOD_08':4,'IT_FIBER_10':3}}
+];
+
+function invCount(defId){
+  let n=0;
+  for(let i=0;i<inv.items.length;i++) if(inv.items[i].defId===defId) n++;
+  return n;
+}
+function invTake(defId,count){
+  for(let i=inv.items.length-1;i>=0&&count>0;i--){
+    if(inv.items[i].defId===defId){ invDropSilent(inv.items[i]); count--; }
+  }
+}
+function invDropSilent(it){
+  for(let k=0;k<it.size;k++) inv.slots[it.slot+k]=null;
+  const i=inv.items.indexOf(it);
+  if(i>=0) inv.items.splice(i,1);
+}
+function craft(rec){
+  for(const k in rec.need){
+    if(invCount(k)<rec.need[k]){ toast('Need '+rec.need[k]+' × '+ITEM_DEFS[k].name); return; }
+  }
+  for(const k in rec.need) invTake(k,rec.need[k]);
+  const it=invAdd(rec.id);
+  if(!it){ toast('No room for '+rec.name); return; }
+  toast('Crafted '+rec.name);
+  renderCraft();
+}
+
+function eatItem(it){
+  const def=ITEM_DEFS[it.defId];
+  if(!def||!def.food) return false;
+  invDropSilent(it);
+  if(def.food>0){
+    VIT.stamina=Math.min(100,VIT.stamina+def.food);
+    VIT.health=Math.min(100,VIT.health+def.food*0.25);
+    toast('Ate '+def.name+' · +'+def.food+' stamina');
+  }else{
+    VIT.health=Math.max(0,VIT.health+def.food);
+    toast('Ate '+def.name+' · '+def.food+' health');
+  }
+  renderInv();
+  return true;
+}
+
+function startSleep(){
+  if(invCount('IT_BED_15')<1){ toast('You need a bed to sleep'); return; }
+  VIT.sleeping=true;
+  toggleCraft(false);
+  toast('Sleeping…');
+}
+function stopSleep(){
+  VIT.sleeping=false;
+  VIT.awake=0;
+  toast('You wake up rested');
+}
+
+function updateVitals(dt){
+  const dh=dt*HOUR_PER_SEC;          /* game hours elapsed this frame */
+  if(VIT.sleeping){
+    VIT.stamina=Math.min(100,VIT.stamina+45*dh);
+    VIT.health=Math.min(100,VIT.health+22*dh);
+    VIT.awake=Math.max(0,VIT.awake-3*dh);
+    if(VIT.stamina>=99.5&&VIT.health>=99.5) stopSleep();
+  }else{
+    VIT.awake+=dh;
+    VIT.clock+=dh;
+    if(VIT.clock>=24){ VIT.clock-=24; VIT.day++; }
+    if(VIT.awake>8){
+      /* no sleep: stamina -10% and health -5% per 12 hours, continuously */
+      VIT.stamina=Math.max(0,VIT.stamina-(10/12)*dh);
+      VIT.health=Math.max(0,VIT.health-(5/12)*dh);
+    }else if(VIT.stamina>50&&VIT.health<100){
+      VIT.health=Math.min(100,VIT.health+2*dh);
+    }
+  }
+  if(VIT.health<=0&&!VIT.dead){
+    VIT.dead=true;
+    toast('You collapsed — press R to wake');
+  }
+}
+
+function renderVitals(){
+  if(!hpBarEl)return;
+  hpBarEl.style.width=Math.max(0,VIT.health)+'%';
+  stBarEl.style.width=Math.max(0,VIT.stamina)+'%';
+  hpTxt.textContent=Math.round(VIT.health)+'%';
+  stTxt.textContent=Math.round(VIT.stamina)+'%';
+  const hh=Math.floor(VIT.clock), mm=Math.floor((VIT.clock-hh)*60);
+  clockTxt.textContent='Day '+VIT.day+' · '+(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm+
+    (VIT.awake>8?' · tired':'')+(VIT.sleeping?' · sleeping':'');
+}
+
+const hpBarEl=document.getElementById('hpBar');
+const stBarEl=document.getElementById('stBar');
+const hpTxt=document.getElementById('hpTxt');
+const stTxt=document.getElementById('stTxt');
+const clockTxt=document.getElementById('clockTxt');
+const craftEl=document.getElementById('craft');
+const craftListEl=document.getElementById('craftList');
+let craftOpen=false;
+function toggleCraft(force){
+  craftOpen=(force===undefined)?!craftOpen:!!force;
+  craftEl.style.display=craftOpen?'block':'none';
+  if(craftOpen) renderCraft();
+}
+function renderCraft(){
+  if(!craftListEl)return;
+  craftListEl.innerHTML='';
+  for(const rec of RECIPES){
+    const row=document.createElement('div');
+    row.className='rec';
+    let can=true, txt=[];
+    for(const k in rec.need){
+      const have=invCount(k), need=rec.need[k];
+      if(have<need) can=false;
+      txt.push(ITEM_DEFS[k].name+' '+have+'/'+need);
+    }
+    row.innerHTML='<b>'+rec.name+'</b><span>'+txt.join(' · ')+'</span>';
+    const btn=document.createElement('button');
+    btn.textContent='Craft';
+    btn.disabled=!can;
+    btn.addEventListener('click',function(){craft(rec);});
+    row.appendChild(btn);
+    craftListEl.appendChild(row);
+  }
+  const sl=document.createElement('button');
+  sl.className='sleepBtn';
+  sl.textContent='Sleep in bed';
+  sl.disabled=invCount('IT_BED_15')<1;
+  sl.addEventListener('click',startSleep);
+  craftListEl.appendChild(sl);
 }
 
 /* ==========================================================
@@ -3252,6 +3499,9 @@ applySettings();
 setBtn.addEventListener('click',function(e){e.stopPropagation();toggleSettings();});
 document.getElementById('setClose').addEventListener('click',function(){toggleSettings(false);});
 document.getElementById('invClose').addEventListener('click',function(){toggleInventory(false);});
+document.getElementById('craftBtn').addEventListener('click',function(){toggleCraft();});
+document.getElementById('craftClose').addEventListener('click',function(){toggleCraft(false);});
+document.getElementById('craft2Btn').addEventListener('click',function(){toggleCraft();});
 
 /* --- touch joystick --- */
 const stickEl=document.getElementById('stick');
@@ -3312,6 +3562,7 @@ applySettings();
    13. LOOP
    ========================================================== */
 let walkPhase=0;
+let vitT=0;
 let lastT=performance.now();
 let elapsed=0;
 
@@ -3448,6 +3699,8 @@ function update(dt){
   PLAYER_XZ.value.set(player.x,player.z);
   FAR_UNI.value=q_farSteps;
   updateNPCs(elapsed);
+  updateVitals(dt);
+  if(vitT>0.12){vitT=0;renderVitals();}
   const dS=Math.hypot(player.x-SX,player.z-SY);
   sanctum.visible=(dS<FAR_UNI.value+40);
   if(sanctumPicMesh.visible)sanctumPicMesh.visible=false;
@@ -3546,6 +3799,7 @@ window.__KCC={player,camera,scene,renderer,player3,trees:trees,
   get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},
   fillGrass:function(){updateGrass(player.x,player.z,true);},
   get herbs(){return {placed:HERBS.length,shown:herbMesh.count,flowers:flowerMesh.count,first:HERBS[0]};},
+  VIT:VIT,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
   get grass(){let n=0,t=0;grassChunks.forEach(m=>{n++;t+=m.count;});return {tiles:n,tufts:t,queue:grassQueue.length};},CULL_UNI:CULL_UNI,
   get lodObjs(){return LOD_OBJS.length;},lodQuery:lodQuery,lodGrid:lodGrid,updateLOD:updateLOD,
   get measure(){return measure;},

@@ -37,6 +37,14 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Nothing changes as you walk** — there is no near/far visual swap any more. An object looks identical from every distance; only its solidity changes at 5 coordinates. The grass field is anchored to the world grid, so blades stay exactly where they are.
 
+**Health and stamina** — bars in the HUD with a day clock. Stamina above 50 slowly restores health. After **8 game hours awake** the player starts to tire: **−10 % stamina and −5 % health per 12 game hours**, continuously, until sleep. One real second is one game minute, so 8 game hours is about 8 real minutes. Sleeping in a crafted bed restores both and resets the timer.
+
+**Food** — pink berries (+12 stamina), and Sour Rot, a false diet that costs 10 health. Click an item in the inventory to eat it.
+
+**Crafting** — Stone Axe, Wooden Sword, Torch and Straw Bed, built from Cut Wood, Plant Fibre and Grey Stone.
+
+**Golden and dried trees** — about 5.5 % of the forest is golden and 8 % is dried and broken. The skill can only cut **dead or golden** trees; living green trees refuse.
+
 **Herbs and flowers** — 21,349 herb plants in 2,400 wild patches, each a leafy stalk cluster with two small glossy pink flowers (low roughness plus a faint emissive so they catch the light).
 
 **Entity culling** — only what is in front of you is drawn: instances outside 1.5× the field of view, or further than 170 steps, are collapsed in the vertex shader before rasterising; big meshes are hidden on the CPU.

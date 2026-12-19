@@ -45,6 +45,27 @@ HEAD = """<!doctype html>
     text-transform:uppercase;pointer-events:none;z-index:9}
 
   /* settings */
+  /* vitals */
+  #vitals{top:118px;left:14px;padding:8px 10px;width:210px}
+  .vrow{display:flex;align-items:center;gap:7px;margin:3px 0}
+  .vrow span{font-size:10px;color:#b9bfa0;width:52px;letter-spacing:.08em;text-transform:uppercase}
+  .bar{flex:1;height:9px;border-radius:5px;background:rgba(255,255,255,.10);overflow:hidden}
+  .bar i{display:block;height:100%;width:100%;border-radius:5px;transition:width .18s linear}
+  #hpBar{background:linear-gradient(90deg,#c0392b,#e8604c)}
+  #stBar{background:linear-gradient(90deg,#b8901f,#e8c95a)}
+  .vrow b{font-size:10px;color:#e6dcbb;width:34px;text-align:right;font-weight:600}
+  #clockTxt{margin-top:5px;font-size:10.5px;color:#9aa088;letter-spacing:.1em}
+  #craftBtn{position:fixed;right:14px;top:298px;width:40px;height:40px;padding:0;font-size:16px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;color:#e8d99f;z-index:11}
+  #craft{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,94vw);
+    padding:14px 16px 16px;display:none;z-index:12;background:rgba(18,23,14,.96)}
+  .rec{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(214,196,140,.12);font-size:12px}
+  .rec b{color:#e8e0c4;width:112px;font-weight:600}
+  .rec span{flex:1;color:#a9ae90;font-size:11px}
+  .rec button,.sleepBtn{background:rgba(200,181,122,.18);border:1px solid rgba(214,196,140,.45);
+    color:#e8d99f;font-size:11px;padding:5px 10px;border-radius:6px;cursor:pointer;font-family:inherit}
+  .rec button:disabled,.sleepBtn:disabled{opacity:.35;cursor:default}
+  .sleepBtn{width:100%;margin-top:10px;padding:9px}
   #setBtn{position:fixed;right:14px;top:250px;width:40px;height:40px;padding:0;font-size:17px;
     display:flex;align-items:center;justify-content:center;cursor:pointer;color:#e8d99f;z-index:11}
   #settings{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,92vw);
@@ -137,6 +158,19 @@ HEAD = """<!doctype html>
 </div>
 
 <button id="setBtn" class="card" title="Settings">&#9881;</button>
+<button id="craftBtn" class="card" title="Crafting">&#9874;</button>
+
+<div id="vitals" class="card">
+  <div class="vrow"><span>Health</span><div class="bar"><i id="hpBar"></i></div><b id="hpTxt">100%</b></div>
+  <div class="vrow"><span>Stamina</span><div class="bar"><i id="stBar"></i></div><b id="stTxt">100%</b></div>
+  <div id="clockTxt">Day 1 · 06:00</div>
+</div>
+
+<div id="craft" class="card">
+  <div class="ph"><span>CRAFTING</span><button id="craftClose" class="xbtn">&#10005;</button></div>
+  <div id="craftList"></div>
+  <div class="note">Cut dead or golden trees for wood, gather herbs for fibre, then build. A bed lets you sleep and restore health.</div>
+</div>
 
 <div id="hint" class="card">
   <b>WASD</b> move &nbsp;·&nbsp; <b>Shift</b> run &nbsp;·&nbsp; <b>Wheel</b> zoom &nbsp;·&nbsp; <b>Drag</b> look<br>
@@ -200,6 +234,7 @@ HEAD = """<!doctype html>
     <button class="tbtn" id="tMap">MAP</button>
     <button class="tbtn" id="tInv">INV</button>
     <button class="tbtn" id="tMeasure">MEAS</button>
+    <button class="tbtn" id="craft2Btn">CRAFT</button>
     <button class="tbtn" id="tSet">&#9881;</button>
     <button class="tbtn" id="tZin">+</button>
     <button class="tbtn" id="tZout">&#8722;</button>
