@@ -139,7 +139,7 @@
   <b>F</b> measure &nbsp;·&nbsp; <b>F3</b> stats
 </div>
 
-<div id="stamp">build v15 · 19 Dec 2026</div>
+<div id="stamp">build v16 · 19 Dec 2026</div>
 <div id="place"></div>
 <div id="loading">Building the forest…</div>
 
@@ -54318,20 +54318,30 @@ function leafClusterTex(seed,cr,cg2,cb,n){
   for(let i=0;i<n;i++){
     const a=rnd()*TAU, rad=Math.pow(rnd(),0.52)*S*0.455;
     const x=S/2+Math.cos(a)*rad, y=S/2+Math.sin(a)*rad*0.95;
-    const sz=8+rnd()*19;
-    const sh=0.40+rnd()*0.70;
+    const sz=9+rnd()*18;
+    const sh=0.55+rnd()*0.55;
     g.save();
     g.translate(x,y);
     g.rotate(rnd()*TAU);
-    g.fillStyle='rgb('+((cr*sh)|0)+','+((cg2*sh)|0)+','+((cb*sh)|0)+')';
+    /* a real leaf: two bezier arcs, pale centre, veins */
     g.beginPath();
-    g.moveTo(0,-sz);
-    g.bezierCurveTo(sz*0.64,-sz*0.34, sz*0.60,sz*0.46, 0,sz);
-    g.bezierCurveTo(-sz*0.60,sz*0.46, -sz*0.64,-sz*0.34, 0,-sz);
+    g.moveTo(0,sz);
+    g.bezierCurveTo(-sz*0.92,sz*0.34, -sz*0.84,-sz*0.44, 0,-sz);
+    g.bezierCurveTo(sz*0.84,-sz*0.44, sz*0.92,sz*0.34, 0,sz);
+    const gr=g.createLinearGradient(0,-sz,0,sz);
+    gr.addColorStop(0,'rgb('+Math.min(255,(cr*sh*1.22)|0)+','+Math.min(255,(cg2*sh*1.18)|0)+','+Math.min(255,(cb*sh*1.10)|0)+')');
+    gr.addColorStop(1,'rgb('+((cr*sh*0.55)|0)+','+((cg2*sh*0.60)|0)+','+((cb*sh*0.50)|0)+')');
+    g.fillStyle=gr;
     g.fill();
-    g.strokeStyle='rgba(255,255,255,0.12)';
-    g.lineWidth=Math.max(1,sz*0.07);
-    g.beginPath();g.moveTo(0,-sz*0.78);g.lineTo(0,sz*0.78);g.stroke();
+    g.strokeStyle='rgba(46,74,32,0.45)';
+    g.lineWidth=Math.max(0.8,sz*0.055);
+    g.beginPath();g.moveTo(0,sz*0.88);g.lineTo(0,-sz*0.82);g.stroke();
+    g.lineWidth=Math.max(0.6,sz*0.028);
+    for(let k=0;k<4;k++){
+      const yy=sz*0.52-k*sz*0.30;
+      g.beginPath();g.moveTo(0,yy);g.lineTo(sz*0.46,yy-sz*0.26);g.stroke();
+      g.beginPath();g.moveTo(0,yy);g.lineTo(-sz*0.46,yy-sz*0.26);g.stroke();
+    }
     g.restore();
   }
   g.globalCompositeOperation='destination-in';
@@ -54592,6 +54602,22 @@ const picWell=wellPicture();
 
 /* ---------- angular cull: only 1.5x the FOV is drawn ---------- */
 const CULL_UNI={value:1.15};
+const PLAYER_XZ={value:new T.Vector2(0,0)};
+const FAR_UNI={value:85};
+let q_farSteps=85;
+function farCullMaterial(mat){
+  mat.onBeforeCompile=function(sh){
+    sh.uniforms.uP=PLAYER_XZ;
+    sh.uniforms.uFar=FAR_UNI;
+    sh.vertexShader='uniform vec2 uP;\nuniform float uFar;\n'+sh.vertexShader.replace('#include <project_vertex>',
+      ['#include <project_vertex>',
+       '#ifdef USE_INSTANCING',
+       'if(length(instanceMatrix[3].xz - uP) > uFar) gl_Position = vec4(2.0,2.0,2.0,1.0);',
+       '#endif'].join('\n'));
+  };
+  mat.customProgramCacheKey=function(){return 'farinst';};
+  return mat;
+}
 function updateCullAngle(){
   const halfV=camera.fov*Math.PI/180/2;
   const halfH=Math.atan(Math.tan(halfV)*camera.aspect);
@@ -54628,7 +54654,7 @@ function billboardMat(tex){
       ].join('\n'));
   };
   m.customProgramCacheKey=function(){return 'piccull';};
-  return m;
+  return farCullMaterial(m);
 }
 function pictureMesh(tex,cap){
   const m=new T.InstancedMesh(PIC_GEO,billboardMat(tex),Math.max(1,cap));
@@ -54734,12 +54760,12 @@ for(const t of trees){
 
 const trunkGeo3=new T.CylinderGeometry(0.10,0.26,1,5,1);
 trunkGeo3.translate(0,0.5,0);
-const trunkMat3=new T.MeshStandardMaterial({color:0x6a5038,roughness:0.95,metalness:0.0,map:texWood});
+const trunkMat3=farCullMaterial(new T.MeshStandardMaterial({color:0x6a5038,roughness:0.95,metalness:0.0,map:texWood}));
 
-const leafMat3=new T.MeshStandardMaterial({map:texLeafA,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0});
-const leafMat3b=new T.MeshStandardMaterial({map:texLeafB,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0});
-const leafMat3c=new T.MeshStandardMaterial({map:texLeafC,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0});
-const firMat3=new T.MeshStandardMaterial({map:ctex(picPine,1,1),alphaTest:0.42,side:T.DoubleSide,roughness:0.94,metalness:0.0});
+const leafMat3=farCullMaterial(new T.MeshStandardMaterial({map:texLeafA,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0}));
+const leafMat3b=farCullMaterial(new T.MeshStandardMaterial({map:texLeafB,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0}));
+const leafMat3c=farCullMaterial(new T.MeshStandardMaterial({map:texLeafC,alphaTest:0.42,side:T.DoubleSide,roughness:0.92,metalness:0.0}));
+const firMat3=farCullMaterial(new T.MeshStandardMaterial({map:texLeafB,alphaTest:0.42,side:T.DoubleSide,roughness:0.94,metalness:0.0}));
 
 const canopyGeos=[canopyGeo(11,10),canopyGeo(23,10),canopyGeo(37,10)];
 function ringCardsGeo(n){
@@ -54760,7 +54786,7 @@ function ringCardsGeo(n){
   return g;
 }
 const firRingGeo=ringCardsGeo(6);
-const firGeos=[firRingGeo,firRingGeo];
+const firGeos=[canopyGeos[1],canopyGeos[2]];
 
 const trunkMesh3=new T.InstancedMesh(trunkGeo3,trunkMat3,trees.length);
 const leafMeshes3=[
@@ -54877,14 +54903,14 @@ function buildTrees(density){
     if(isPine){
       const k=(hash2(t.x|0,t.y|0,41)*2)|0;
       const mesh=firMeshes[k];
-      const rad=hgt*0.62;
-      dummy.position.set(t.x,gy+hgt*0.5,t.y);
+      const rad=t.r*0.62+0.9;
+      dummy.position.set(t.x,gy+hgt*0.10,t.y);
       dummy.rotation.set(0,ry,0);
-      dummy.scale.set(rad,hgt,rad);
+      dummy.scale.set(rad,hgt*0.90,rad);
       dummy.updateMatrix();
       mesh.setMatrixAt(fi[k],dummy.matrix);
       const v=hash2(t.x|0,t.y|0,37);
-      col.setHSL(0.315+v*0.04,0.24+v*0.14,0.42+v*0.18);
+      col.setHSL(0.305+v*0.05,0.30+v*0.16,0.30+v*0.14);
       mesh.setColorAt(fi[k],col);
       fi[k]++;
     }else{
@@ -55141,10 +55167,10 @@ function grassTuftGeo(w,h){
   return g;
 }
 const grassGeo=grassTuftGeo(0.52,0.50);
-const grassMat=new T.MeshStandardMaterial({
+const grassMat=farCullMaterial(new T.MeshStandardMaterial({
   map:texBlade,alphaTest:0.40,transparent:false,side:T.DoubleSide,
   roughness:0.95,metalness:0.0,color:0xffffff
-});
+}));
 let grassShader=null;
 const GRASS_PLAYER={value:new T.Vector2(0,0)};
 const GRASS_ANIM={value:1};
@@ -56729,6 +56755,8 @@ function applySettings(){
   updateGrass(player.x,player.z);
 
   /* animation + controls */
+  q_farSteps=(S.quality==='low')?70:((S.quality==='medium')?80:85);
+  FAR_UNI.value=q_farSteps;
   animOn=(S.animations==='on');
   GRASS_ANIM.value=animOn?1:0;
   const showControls=(S.controls==='on')||(S.controls==='auto'&&isTouch);
@@ -56950,9 +56978,17 @@ function update(dt){
 
   if(grassShader&&grassShader.uniforms.uTime)grassShader.uniforms.uTime.value=elapsed;
   GRASS_PLAYER.value.set(player.x,player.z);
+  PLAYER_XZ.value.set(player.x,player.z);
+  FAR_UNI.value=q_farSteps;
   updateNPCs(elapsed);
-  if(!sanctum.visible)sanctum.visible=true;
+  const dS=Math.hypot(player.x-SX,player.z-SY);
+  sanctum.visible=(dS<FAR_UNI.value+40);
   if(sanctumPicMesh.visible)sanctumPicMesh.visible=false;
+  for(let wi=0;wi<wellGroups.length;wi++){
+    const wg=wellGroups[wi];
+    const wd=Math.hypot(player.x-wg.x,player.z-wg.z);
+    if(wg.group.visible!==(wd<FAR_UNI.value)) wg.group.visible=(wd<FAR_UNI.value);
+  }
   updateLOD(player.x,player.z);
   updateDust(dt);
   updateMeasure();
