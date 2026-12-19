@@ -113,10 +113,10 @@ HEAD = """<!doctype html>
     background:rgba(232,217,159,.55);border:2px solid rgba(255,255,255,.35)}
   #tbtns{position:absolute;right:16px;bottom:22px;display:grid;grid-template-columns:repeat(2,58px);
     gap:9px;justify-items:end;pointer-events:auto}
-  .tbtn{width:58px;height:58px;border-radius:50%;background:rgba(20,26,16,.42);
+  .tbtn{width:58px;height:58px;border-radius:50%;background:none;text-shadow:0 2px 6px rgba(0,0,0,.8);
     border:2px solid rgba(214,196,140,.32);color:#e8d99f;font-size:11.5px;font-weight:700;
     font-family:inherit;letter-spacing:.05em;touch-action:none;cursor:pointer;padding:0}
-  .tbtn:active{background:rgba(200,181,122,.55);color:#1d2418}
+  .tbtn:active{color:#fff;transform:scale(.94)}
 
   @media (max-width:820px){
     #title{max-width:50vw;padding:7px 10px}
@@ -231,6 +231,7 @@ HEAD = """<!doctype html>
   <div id="tbtns">
     <button class="tbtn" id="tRun">RUN</button>
     <button class="tbtn" id="tUse">USE</button>
+    <button class="tbtn" id="tTake">TAKE</button>
     <button class="tbtn" id="tMap">MAP</button>
     <button class="tbtn" id="tInv">INV</button>
     <button class="tbtn" id="tMeasure">MEAS</button>

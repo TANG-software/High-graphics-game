@@ -39,6 +39,10 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Health and stamina** — bars in the HUD with a day clock. Stamina above 50 slowly restores health. After **8 game hours awake** the player starts to tire: **−10 % stamina and −5 % health per 12 game hours**, continuously, until sleep. One real second is one game minute, so 8 game hours is about 8 real minutes. Sleeping in a crafted bed restores both and resets the timer.
 
+**Stones and throwing** — 500 stones lie on the ground; TAKE puts them in the inventory. USE throws one where the camera looks. Hit a fruit tree and a fruit drops to the ground for you to take.
+
+**Take and use** — separate actions. **E / TAKE** picks things up (ground stones, dropped fruit, wood, plants); **Q / USE** uses what you carry (throw a stone, eat food).
+
 **Food** — pink berries (+12 stamina), and Sour Rot, a false diet that costs 10 health. Click an item in the inventory to eat it.
 
 **Crafting** — Stone Axe, Wooden Sword, Torch and Straw Bed, built from Cut Wood, Plant Fibre and Grey Stone.
