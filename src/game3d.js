@@ -261,7 +261,7 @@ renderer.outputColorSpace=T.SRGBColorSpace;
 
 const scene=new T.Scene();
 const FOG_COLOR=0xc7c3a4;
-scene.fog=new T.Fog(0xdcd6bb,1.5,68);
+scene.fog=new T.Fog(0xc3c7ae,2.0,100);
 
 const camera=new T.PerspectiveCamera(56,window.innerWidth/window.innerHeight,0.1,4000);
 
@@ -271,7 +271,7 @@ const skyMat=new T.ShaderMaterial({
   uniforms:{
     cTop:{value:new T.Color(0x5d8cb8)},
     cMid:{value:new T.Color(0xb9cfd6)},
-    cBot:{value:new T.Color(0xe8dfc4)}
+    cBot:{value:new T.Color(0xcfd0b4)}
   },
   vertexShader:'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader:[
@@ -1481,7 +1481,7 @@ grassMat.onBeforeCompile=function(sh){
   sh.vertexShader='uniform float uTime;\nuniform float uCull;\nuniform vec2 uPlayer;\nuniform float uAnim;\n'+sh.vertexShader.replace('#include <begin_vertex>',
     ['#include <begin_vertex>',
      /* only grass within 5 coordinates (2.5 m) of the player moves */
-     'float nearPlayer = step(length(instanceMatrix[3].xz - uPlayer), 2.5);',
+     'float nearPlayer = step(length(instanceMatrix[3].xz - uPlayer), 5.0);',
      'float sway = sin(uTime*1.7 + instanceMatrix[3][0]*0.8 + instanceMatrix[3][2]*0.55) * nearPlayer * uAnim;',
      'float bend = max(0.0, position.y) * 0.34;',
      'transformed.x += sway * bend;',
@@ -1493,9 +1493,9 @@ grassMat.onBeforeCompile=function(sh){
   grassShader=sh;
 };
 grassMat.customProgramCacheKey=function(){return 'grasswind';};
-const GRASS_CHUNK=20;                       // metres per cached tile
-const GRASS_STEP=0.70;                      // blade spacing inside a tile
-const GRASS_LOAD_R=3;                       // tiles kept around the player (+-60 m = 120 steps)
+const GRASS_CHUNK=25;                       // metres per cached tile
+const GRASS_STEP=0.85;                      // blade spacing inside a tile
+const GRASS_LOAD_R=4;                       // tiles kept around the player (+-100 m = 200 steps)
 const GRASS_PER=Math.floor(GRASS_CHUNK/GRASS_STEP);
 const grassChunks=new Map();
 const grassQueue=[];
@@ -1511,15 +1511,17 @@ function grassTileMasked(x,z){
   return false;
 }
 
-function buildGrassTile(cx,cz){
+function buildGrassTile(cx,cz,ring){
   const cap=GRASS_PER*GRASS_PER;
+  /* outer tiles are built sparser: they are half-lost in fog anyway */
+  const step=ring>2?2:1;
   const mesh=new T.InstancedMesh(grassGeo,grassMat,cap);
   mesh.frustumCulled=false;
   mesh.receiveShadow=true;
   const x0=cx*GRASS_CHUNK, z0=cz*GRASS_CHUNK;
   let i=0;
-  for(let a=0;a<GRASS_PER;a+=grassStep){
-    for(let b=0;b<GRASS_PER;b+=grassStep){
+  for(let a=0;a<GRASS_PER;a+=step){
+    for(let b=0;b<GRASS_PER;b+=step){
       const wx=x0+a*GRASS_STEP;
       const wz=z0+b*GRASS_STEP;
       const h1=hash2(Math.round(wx*8),Math.round(wz*8),911);
@@ -1574,7 +1576,7 @@ function updateGrass(px,pz,immediate){
     const k=grassQueue.shift();
     if(grassChunks.has(k)) continue;
     const parts=k.split(',');
-    grassChunks.set(k,buildGrassTile(+parts[0],+parts[1]));
+    grassChunks.set(k,buildGrassTile(+parts[0],+parts[1],Math.max(Math.abs(+parts[0]-cx),Math.abs(+parts[1]-cz))));
     built++;
   }
 }
@@ -2975,10 +2977,10 @@ function chip(msg){
    12b. SETTINGS, QUALITY AND ON-SCREEN CONTROLS
    ========================================================== */
 const QUALITY={
-  low:   {pr:0.65,shadow:512, grassStep:3,fog:[130,560], fogFar:48, trees:0.45},
-  medium:{pr:0.85,shadow:1024,grassStep:2,fog:[200,860], fogFar:58, trees:0.70},
-  high:  {pr:1.10,shadow:2048,grassStep:1,fog:[320,1400],fogFar:68, trees:1.00},
-  ultra: {pr:1.40,shadow:2048,grassStep:1,fog:[430,1800],fogFar:80, trees:1.00}
+  low:   {pr:0.65,shadow:512, grassStep:3,fog:[130,560], fogFar:70, trees:0.45},
+  medium:{pr:0.85,shadow:1024,grassStep:2,fog:[200,860], fogFar:85, trees:0.70},
+  high:  {pr:1.10,shadow:2048,grassStep:1,fog:[320,1400],fogFar:100,trees:1.00},
+  ultra: {pr:1.40,shadow:2048,grassStep:1,fog:[430,1800],fogFar:120,trees:1.00}
 };
 const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 const DEFAULTS={quality:isTouch?'medium':'high',shadows:isTouch?'low':'high',reflections:isTouch?'low':'high',animations:'on',controls:'auto'};
@@ -3037,9 +3039,9 @@ function applySettings(){
   });
 
   /* distance + density */
-  scene.fog.near=1.5;
+  scene.fog.near=2.0;
   scene.fog.far=q.fogFar;
-  if(scene.fog.color)scene.fog.color.setHex(0xdcd6bb);
+  if(scene.fog.color)scene.fog.color.setHex(0xc3c7ae);
   camera.far=Math.max(1600,q.fog[1]*1.9);
   camera.updateProjectionMatrix();
   fitSky();

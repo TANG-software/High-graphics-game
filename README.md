@@ -41,9 +41,9 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Pictures never move** — every object further than 5 coordinates is drawn as a fixed crossed picture card. It does not turn with the camera and does not change as you walk; only fog fades it.
 
-**Atmosphere** — linear distance fog that starts 3 steps (1.5 m) from the player and reaches its full form around 100 steps (50 m), then holds without becoming a wall. It blends with the sky horizon, so the forest fades into warm air instead of a hard edge.
+**Atmosphere** — a soft sage distance haze. It starts 4 steps (2 m) from the player, thickens gradually, and only becomes near-opaque at **200 steps (100 m)** — the far world fades out instead of turning into a white wall. Its colour matches the sky horizon so there is no seam.
 
-**Grass cache** — grass lives in 16 m tiles. A tile is built once, never rebuilt, and is discarded only when it falls outside 3 tiles (60 m = 120 steps) of the player. New tiles are built centre-outwards, 6 per frame, so walking never reshuffles what is already on screen.
+**Grass cache** — grass lives in 16 m tiles. A tile is built once, never rebuilt, and is discarded only when it falls outside 4 tiles (100 m = 200 steps) of the player. Outer tiles are built sparser, since fog hides them anyway. New tiles are built centre-outwards, 6 per frame, so walking never reshuffles what is already on screen.
 
 **Grass** — visible out to ~60 m as static pictures; only the blades inside 5 coordinates of the player have wind animation. Grass is never solid and never usable.
 
