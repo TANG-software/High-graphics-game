@@ -139,7 +139,7 @@
   <b>F</b> measure &nbsp;·&nbsp; <b>F3</b> stats
 </div>
 
-<div id="stamp">build v16 · 19 Dec 2026</div>
+<div id="stamp">build v17 · 19 Dec 2026</div>
 <div id="place"></div>
 <div id="loading">Building the forest…</div>
 
@@ -54395,6 +54395,148 @@ function cardsGeo(n){
 }
 const texLeafA=ctex(leafClusterTex(21,124,164,74,760),1,1);
 const texLeafB=ctex(leafClusterTex(37,98,140,60,760),1,1);
+
+/* ---------- herb art ---------- */
+function herbTex(seed){
+  const W=256,H=256,c=mkCanvas(W,H),g=c.getContext('2d');
+  const rnd=mulberry32(seed);
+  g.clearRect(0,0,W,H);
+  g.lineCap='round';
+  for(let i=0;i<7;i++){
+    const x=W*0.5+(rnd()-0.5)*W*0.55;
+    const h=H*(0.55+rnd()*0.42);
+    const lean=(rnd()-0.5)*40;
+    g.strokeStyle='#4a6b2c';g.lineWidth=3+rnd()*2;
+    g.beginPath();g.moveTo(x,H);g.quadraticCurveTo(x+lean*0.4,H-h*0.55,x+lean,H-h);g.stroke();
+    /* leaves along the stem */
+    const n=3+((rnd()*3)|0);
+    for(let k=0;k<n;k++){
+      const t=0.35+k*0.18;
+      const lx=x+lean*t, ly=H-h*t;
+      const sz=13+rnd()*11, dir=k%2?1:-1;
+      g.save();g.translate(lx,ly);g.rotate(dir*(0.7+rnd()*0.5));
+      g.beginPath();
+      g.moveTo(0,sz);
+      g.bezierCurveTo(-sz*0.9,sz*0.3,-sz*0.8,-sz*0.5,0,-sz);
+      g.bezierCurveTo(sz*0.8,-sz*0.5,sz*0.9,sz*0.3,0,sz);
+      const gr=g.createLinearGradient(0,-sz,0,sz);
+      gr.addColorStop(0,'#8fbf5c');gr.addColorStop(1,'#3d6b28');
+      g.fillStyle=gr;g.fill();
+      g.strokeStyle='rgba(40,70,30,0.4)';g.lineWidth=1;
+      g.beginPath();g.moveTo(0,sz*0.85);g.lineTo(0,-sz*0.8);g.stroke();
+      g.restore();
+    }
+  }
+  return c;
+}
+function flowerTex(){
+  const S=64,c=mkCanvas(S,S),g=c.getContext('2d');
+  g.clearRect(0,0,S,S);
+  const cx=S/2, cy=S/2;
+  for(let i=0;i<5;i++){
+    const a=i/5*TAU-Math.PI/2;
+    g.save();g.translate(cx,cy);g.rotate(a);
+    const gr=g.createRadialGradient(0,-S*0.26,1,0,-S*0.26,S*0.20);
+    gr.addColorStop(0,'#fff0f6');
+    gr.addColorStop(0.55,'#ff9ec4');
+    gr.addColorStop(1,'#e0578f');
+    g.fillStyle=gr;
+    g.beginPath();g.ellipse(0,-S*0.22,S*0.15,S*0.22,0,0,TAU);g.fill();
+    g.restore();
+  }
+  g.fillStyle='#ffe9a8';
+  g.beginPath();g.arc(cx,cy,S*0.085,0,TAU);g.fill();
+  g.fillStyle='#ffd166';
+  g.beginPath();g.arc(cx,cy,S*0.045,0,TAU);g.fill();
+  return c;
+}
+const texHerb=ctex(herbTex(77),1,1);
+const texFlower=ctex(flowerTex(),1,1);
+
+/* ---------- herb geometry: three crossed cards ---------- */
+function herbCardGeo(w,h){
+  const pos=[],uv=[],idx=[];
+  for(let k=0;k<3;k++){
+    const a=k/3*Math.PI;
+    const dx=Math.cos(a)*w/2, dz=Math.sin(a)*w/2;
+    const b=k*4;
+    pos.push(-dx,0,-dz,  dx,0,dz,  dx,h,dz,  -dx,h,-dz);
+    uv.push(0,0, 1,0, 1,1, 0,1);
+    idx.push(b,b+1,b+2, b,b+2,b+3);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+const herbMat=farCullMaterial(new T.MeshStandardMaterial({
+  map:texHerb,alphaTest:0.42,side:T.DoubleSide,roughness:0.85,metalness:0.0
+}));
+const flowerMat=farCullMaterial(new T.MeshStandardMaterial({
+  map:texFlower,alphaTest:0.35,side:T.DoubleSide,roughness:0.22,metalness:0.05,
+  emissive:0xff7fb2,emissiveIntensity:0.35
+}));
+const herbGeo=herbCardGeo(0.55,0.75);
+const flowerGeo=herbCardGeo(0.16,0.16);
+
+const HERBS=[];
+(function(){
+  /* herbs grow in patches, the way wild flowers do */
+  for(let p=0;p<2400;p++){
+    const px=hash2(p,21,431)*W*U, pz=hash2(p,23,433)*H*U;
+    if(maskAt(roadMask,px/U,pz/U)||maskAt(clearMask,px/U,pz/U)) continue;
+    const dens=fbm(px/220,pz/220,61,3);
+    if(dens>0.62) continue;
+    const n=9+((hash2(p,25,437)*9)|0);
+    for(let k=0;k<n;k++){
+      const a=hash2(p*31+k,27,439)*TAU;
+      const rad=Math.sqrt(hash2(p*17+k,29,443))*3.2;
+      const x=px+Math.cos(a)*rad, z=pz+Math.sin(a)*rad;
+      if(maskAt(roadMask,x/U,z/U)||maskAt(clearMask,x/U,z/U)) continue;
+      HERBS.push({x:x,z:z,r:hash2(p*7+k,31,449)});
+    }
+  }
+})();
+const herbMesh=new T.InstancedMesh(herbGeo,herbMat,HERBS.length+2);
+const flowerMesh=new T.InstancedMesh(flowerGeo,flowerMat,HERBS.length*3+8);
+herbMesh.castShadow=false;herbMesh.receiveShadow=true;
+flowerMesh.castShadow=false;
+(function(){
+  let hi=0, fi=0;
+  for(const h of HERBS){
+    const gy=groundH(h.x,h.z);
+    const s=1.25+h.r*0.85;
+    dummy.position.set(h.x,gy-0.03,h.z);
+    dummy.rotation.set(0,h.r*TAU,0);
+    dummy.scale.set(s,s*(0.85+h.r*0.4),s);
+    dummy.updateMatrix();
+    herbMesh.setMatrixAt(hi++,dummy.matrix);
+    const v=hash2(h.x|0,h.z|0,29);
+    col.setHSL(0.24+v*0.05,0.30,0.46+v*0.12);
+    herbMesh.setColorAt(hi-1,col);
+    /* three shiny pink flowers per herb */
+    for(let k=0;k<2;k++){
+      const a=h.r*TAU+k*2.1;
+      const rr=0.10+h.r*0.10;
+      dummy.position.set(h.x+Math.cos(a)*rr, gy+s*0.55+k*0.10, h.z+Math.sin(a)*rr);
+      dummy.rotation.set((h.r-0.5)*0.7,a,(h.r-0.5)*0.7);
+      const fs=(0.8+h.r*0.5)*(1-k*0.12);
+      dummy.scale.set(fs,fs,fs);
+      dummy.updateMatrix();
+      flowerMesh.setMatrixAt(fi++,dummy.matrix);
+      col.setHSL(0.93,0.55,0.62+h.r*0.12);
+      flowerMesh.setColorAt(fi-1,col);
+    }
+  }
+  herbMesh.count=hi;flowerMesh.count=fi;
+  herbMesh.instanceMatrix.needsUpdate=true;flowerMesh.instanceMatrix.needsUpdate=true;
+  if(herbMesh.instanceColor)herbMesh.instanceColor.needsUpdate=true;
+  if(flowerMesh.instanceColor)flowerMesh.instanceColor.needsUpdate=true;
+  herbMesh.frustumCulled=false;flowerMesh.frustumCulled=false;
+  scene.add(herbMesh,flowerMesh);
+})();
 const texLeafC=ctex(leafClusterTex(53,140,168,90,760),1,1);
 const texPine=ctex(pineSprayTex(61,88,132,80),1,1);
 
@@ -57078,6 +57220,7 @@ window.__KCC={player,camera,scene,renderer,player3,trees:trees,
   get solids(){return solidCount;},get steps(){return stepCount;},
   get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},
   fillGrass:function(){updateGrass(player.x,player.z,true);},
+  get herbs(){return {placed:HERBS.length,shown:herbMesh.count,flowers:flowerMesh.count,first:HERBS[0]};},
   get grass(){let n=0,t=0;grassChunks.forEach(m=>{n++;t+=m.count;});return {tiles:n,tufts:t,queue:grassQueue.length};},CULL_UNI:CULL_UNI,
   get lodObjs(){return LOD_OBJS.length;},lodQuery:lodQuery,lodGrid:lodGrid,updateLOD:updateLOD,
   get measure(){return measure;},

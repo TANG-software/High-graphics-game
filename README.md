@@ -37,6 +37,10 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Nothing changes as you walk** — there is no near/far visual swap any more. An object looks identical from every distance; only its solidity changes at 5 coordinates. The grass field is anchored to the world grid, so blades stay exactly where they are.
 
+**Herbs and flowers** — 21,349 herb plants in 2,400 wild patches, each a leafy stalk cluster with two small glossy pink flowers (low roughness plus a faint emissive so they catch the light).
+
+**Entity culling** — only what is in front of you is drawn: instances outside 1.5× the field of view, or further than 170 steps, are collapsed in the vertex shader before rasterising; big meshes are hidden on the CPU.
+
 **Hard cull at 170 steps** — every instanced object (trees, grass, props, pictures) is collapsed in the vertex shader once it is more than 85 m from the player, and the big single meshes (sanctum, wells) are hidden outright. Nothing is drawn out in the haze, which is what makes the horizon clean instead of a wall of pale objects.
 
 **Trees are real 3D** — every tree is geometry, not a picture: a tapered trunk plus whorls of needle branches (fir) or a ring of leaf cards (broadleaf). Nothing is a flat billboard, so nothing looks 2D or changes as you walk.
