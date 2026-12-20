@@ -3299,6 +3299,11 @@ const THROW={active:false,mesh:null,pos:new T.Vector3(),vel:new T.Vector3(),t:0}
   THROW.mesh=m;
 })();
 function useItem(){
+  const sel=HOT.items[HOT.sel];
+  if(sel){
+    const def=ITEM_DEFS[sel.defId];
+    if(def&&def.food){ eatItem(sel); return; }
+  }
   /* throw a stone if you carry one, otherwise eat the first food */
   if(invCount('IT_STONE_01')>0){
     invTake('IT_STONE_01',1);
@@ -3576,6 +3581,28 @@ function invDrop(it){
   toast('Dropped '+ITEM_DEFS[it.defId].name);
 }
 const invGridEl=document.getElementById('invGrid');
+const HOT={sel:0,items:[]};
+function renderHotbar(){
+  const bar=document.getElementById('hotbar');
+  if(!bar) return;
+  bar.innerHTML='';
+  const list=inv.items.slice().sort(function(a,b){return a.slot-b.slot;}).slice(0,9);
+  HOT.items=list;
+  if(HOT.sel>=list.length) HOT.sel=0;
+  for(let i=0;i<9;i++){
+    const cell=document.createElement('div');
+    cell.className='hslot'+(i===HOT.sel?' sel':'');
+    const it=list[i];
+    if(it){
+      const def=ITEM_DEFS[it.defId];
+      cell.innerHTML='<img src="'+def.icon+'" alt="">';
+      cell.title=def.name;
+      cell.addEventListener('click',function(){HOT.sel=i;renderHotbar();});
+    }
+    bar.appendChild(cell);
+  }
+}
+
 function renderInv(){
   if(!invGridEl)return;
   invGridEl.innerHTML='';
@@ -3600,6 +3627,7 @@ function renderInv(){
   }
   const cnt=document.getElementById('invCount');
   if(cnt) cnt.textContent=invUsed()+' / '+INV_SIZE;
+  renderHotbar();
 }
 
 /* pick up what you are standing next to */
@@ -4488,7 +4516,7 @@ window.__KCC={player,camera,scene,renderer,player3,trees:trees,
   get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},
   fillGrass:function(){updateGrass(player.x,player.z,true);},
   get herbs(){return {placed:HERBS.length,shown:herbMesh.count,flowers:flowerMesh.count,first:HERBS[0]};},
-  VIT:VIT,CAR:CAR,DRIVE:DRIVE,HUMAN:HUMAN,enterCar:enterCar,VIEW:VIEW,cycleView:cycleView,cycleDriveMode:cycleDriveMode,carAction:carAction,carAim:function(){return carAim;},carToggle:function(){return carToggle();},useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
+  VIT:VIT,HOT:HOT,renderHotbar:renderHotbar,CAR:CAR,DRIVE:DRIVE,HUMAN:HUMAN,enterCar:enterCar,VIEW:VIEW,cycleView:cycleView,cycleDriveMode:cycleDriveMode,carAction:carAction,carAim:function(){return carAim;},carToggle:function(){return carToggle();},useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
   get grass(){let n=0,t=0;grassChunks.forEach(m=>{n++;t+=m.count;});return {tiles:n,tufts:t,queue:grassQueue.length};},CULL_UNI:CULL_UNI,
   get lodObjs(){return LOD_OBJS.length;},lodQuery:lodQuery,lodGrid:lodGrid,updateLOD:updateLOD,
   get measure(){return measure;},

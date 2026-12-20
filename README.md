@@ -37,6 +37,8 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Nothing changes as you walk** — there is no near/far visual swap any more. An object looks identical from every distance; only its solidity changes at 5 coordinates. The grass field is anchored to the world grid, so blades stay exactly where they are.
 
+**HUD** — health and stamina sit flat in the top-left corner with no panel behind them; the map is no longer always on screen and opens only from the MAP button; a nine-slot hotbar at the bottom works like Minecraft's, and the selected slot decides what USE acts on.
+
 **Aim to interact** — a crosshair sits at the centre of the screen. Aim at the **cab end** of the housecar and a **DRIVE** button appears; aim at the **rear** and **GO INSIDE** appears. Press the button to act.
 
 **The player model** — the supplied `human_coat.glb` is parsed with its skeleton and animation: 23 bones, skin weights and a 23-channel clip sampled every frame. It replaces the procedural body and is scaled to 1.5 m.
