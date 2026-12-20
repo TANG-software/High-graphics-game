@@ -160,9 +160,23 @@ HEAD = """<!doctype html>
     #title{max-width:38vw}
     #title h1{font-size:13px}
   }
+  #cross{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;
+    border:2px solid rgba(255,255,255,.72);border-radius:50%;pointer-events:none;z-index:9;
+    box-shadow:0 0 0 1px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.35)}
+  #cross:after{content:'';position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;
+    border-radius:50%;background:rgba(255,255,255,.9)}
+  #carBtn{position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);display:none;
+    padding:9px 20px;border-radius:999px;font-size:13px;letter-spacing:.14em;font-weight:700;
+    font-family:inherit;cursor:pointer;z-index:10;border:2px solid rgba(255,255,255,.7);
+    background:rgba(16,22,14,.62);color:#fff;text-shadow:0 1px 3px #000}
+  #carBtn.dr{background:rgba(30,80,40,.72);border-color:#9fe0a8}
+  #carBtn.in{background:rgba(80,60,20,.72);border-color:#e8d99f}
+  @media (orientation:portrait){ #cross{display:none} }
 </style>
 </head>
 <body>
+<div id="cross"></div>
+<button id="carBtn">DRIVE</button>
 <div id="rotate"><b>&#128241;</b><span>Rotate your phone to landscape</span></div>
 <canvas id="scene"></canvas>
 <canvas id="bigmap"></canvas>

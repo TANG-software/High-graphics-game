@@ -2997,6 +2997,7 @@ function parseGLB(b64){
     }
   });
   const group=new T.Group();
+  group.userData.meshes=[];
   groups.forEach(function(g,mi){
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(g.pos,3));
@@ -3017,6 +3018,7 @@ function parseGLB(b64){
     const mesh=new T.Mesh(geo,mat);
     mesh.castShadow=true;mesh.receiveShadow=true;
     group.add(mesh);
+    group.userData.meshes.push(mesh);
   });
   return {group:group,json:json};
 }
@@ -3047,10 +3049,13 @@ function parseGLB(b64){
   /* solid body: a line of circles down the length */
   for(let i=-2;i<=2;i++) addSolid(PX+i*1.9,PZ+ (i*0.11),1.5,'car');
   CAR.len=9;
+  CAR.meshes=parsed.group.userData.meshes||[];
+  CAR.mode='none';
   const bb=new T.Box3().setFromObject(holder);
   const sz2=new T.Vector3();bb.getSize(sz2);
   CAR.h=sz2.y;
   CAR.longAxis=(sz2.x>sz2.z)?'x':'z';
+  CAR.sizeX=sz2.x;CAR.sizeZ=sz2.z;
 })();
 
 
@@ -3566,6 +3571,7 @@ function chip(msg){
 /* ==========================================================
    12a. VITALS, SLEEP, FOOD AND CRAFTING
    ========================================================== */
+const carBtnEl=document.getElementById('carBtn');
 const VIT={health:100,stamina:100,awake:0,clock:6,day:1,sleeping:false,dead:false};
 const HOUR_PER_SEC=1/60;            /* one real second = one game minute */
 
@@ -3709,10 +3715,48 @@ function renderCraft(){
 }
 
 const DRIVE={on:false,speed:0,heading:0};
+const RAIM=new T.Raycaster();
+let carAim=null, carAimT=0;
+function updateCarAim(dt){
+  if(!CAR.root||CAR.inside){ if(carBtnEl)carBtnEl.style.display='none'; carAim=null; return; }
+  carAimT+=dt;
+  if(carAimT<0.12) return;
+  carAimT=0;
+  RAIM.setFromCamera(new T.Vector2(0,0),camera);
+  RAIM.far=16;
+  const hits=RAIM.intersectObjects(CAR.meshes,false);
+  if(!hits.length){ carAim=null; if(carBtnEl)carBtnEl.style.display='none'; return; }
+  const hp=hits[0].point.clone();
+  const lp=CAR.root.worldToLocal(hp);
+  const half=(CAR.longAxis==='x')?lp.x:lp.z;
+  const ext=(CAR.longAxis==='x')?CAR.sizeX:CAR.sizeZ;
+  carAim=(half>ext*0.10)?'drive':'enter';
+  if(carBtnEl){
+    carBtnEl.style.display='block';
+    carBtnEl.textContent=(carAim==='drive')?'DRIVE':'GO INSIDE';
+    carBtnEl.className='caract '+(carAim==='drive'?'dr':'in');
+  }
+}
+function carAction(){
+  if(!CAR.root) return;
+  if(carAim==='drive'){ enterCar('drive'); }
+  else if(carAim==='enter'){ enterCar('inside'); }
+}
+function enterCar(mode){
+  CAR.inside=true;
+  CAR.mode=mode;
+  DRIVE.on=(mode==='drive');
+  DRIVE.heading=CAR.root.rotation.y;
+  DRIVE.speed=0;
+  player3.root.visible=false;
+  if(carBtnEl)carBtnEl.style.display='none';
+  toast(mode==='drive'?'Driving · W/S throttle, A/D steer, E to step out'
+                      :'Inside the housecar · sleep on the bed · E to step out');
+}
 function carToggle(){
   if(!CAR.root) return false;
   if(CAR.inside){
-    CAR.inside=false; DRIVE.on=false; DRIVE.speed=0;
+    CAR.inside=false; CAR.mode='none'; DRIVE.on=false; DRIVE.speed=0;
     player3.root.visible=true;
     const cp=CAR.root.position, a=CAR.root.rotation.y;
     player.x=cp.x+Math.sin(a+1.57)*3.2; player.z=cp.z+Math.cos(a+1.57)*3.2;
@@ -3722,10 +3766,7 @@ function carToggle(){
   }
   const d=Math.hypot(player.x-CAR.doorPos.x,player.z-CAR.doorPos.z);
   if(d<4.5){
-    CAR.inside=true;
-    DRIVE.on=true; DRIVE.heading=CAR.root.rotation.y; DRIVE.speed=0;
-    player3.root.visible=false;
-    toast('Inside the housecar · E to step out · L lights · C craft · sleep on the bed');
+    enterCar('inside');
     return true;
   }
   return false;
@@ -3845,6 +3886,7 @@ document.getElementById('invClose').addEventListener('click',function(){toggleIn
 document.getElementById('craftBtn').addEventListener('click',function(){toggleCraft();});
 document.getElementById('craftClose').addEventListener('click',function(){toggleCraft(false);});
 document.getElementById('craft2Btn').addEventListener('click',function(){toggleCraft();});
+if(carBtnEl)carBtnEl.addEventListener('click',function(e){e.stopPropagation();carAction();});
 
 /* --- touch joystick --- */
 const stickEl=document.getElementById('stick');
@@ -4029,6 +4071,16 @@ function update(dt){
   }
   const cgh=groundH(camera.position.x,camera.position.z)+0.45;
   if(camera.position.y<cgh)camera.position.y=cgh;
+  if(CAR.inside&&CAR.mode==='inside'){
+    const cp=CAR.root.position;
+    const a=CAR.root.rotation.y;
+    let dx,dz;
+    if(CAR.longAxis==='x'){ dx=Math.cos(a); dz=-Math.sin(a); } else { dx=Math.sin(a); dz=Math.cos(a); }
+    const L=CAR.len*0.30;
+    camera.position.set(cp.x-dx*L, cp.y+CAR.h*0.62, cp.z-dz*L);
+    camera.lookAt(cp.x+dx*L, cp.y+CAR.h*0.45, cp.z+dz*L);
+    return;
+  }
   if(CAR.inside){
     const cp=CAR.root.position;
     /* --- driving --- */
@@ -4097,6 +4149,7 @@ function update(dt){
   }
   updateLOD(player.x,player.z);
   updateThrow(dt);
+  updateCarAim(dt);
   updateDust(dt);
   updateMeasure();
   if(pickupCool>0)pickupCool-=dt;
@@ -4186,7 +4239,7 @@ window.__KCC={player,camera,scene,renderer,player3,trees:trees,
   get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},
   fillGrass:function(){updateGrass(player.x,player.z,true);},
   get herbs(){return {placed:HERBS.length,shown:herbMesh.count,flowers:flowerMesh.count,first:HERBS[0]};},
-  VIT:VIT,CAR:CAR,carToggle:function(){return carToggle();},useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
+  VIT:VIT,CAR:CAR,carAction:carAction,carAim:function(){return carAim;},carToggle:function(){return carToggle();},useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
   get grass(){let n=0,t=0;grassChunks.forEach(m=>{n++;t+=m.count;});return {tiles:n,tufts:t,queue:grassQueue.length};},CULL_UNI:CULL_UNI,
   get lodObjs(){return LOD_OBJS.length;},lodQuery:lodQuery,lodGrid:lodGrid,updateLOD:updateLOD,
   get measure(){return measure;},
