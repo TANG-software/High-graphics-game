@@ -251,6 +251,7 @@ HEAD = """<!doctype html>
 <button id="setBtn" title="Settings">&#9881;</button>
 
 <div id="tbtns">
+  <button id="tRun">RUN</button>
   <button id="tUse">USE</button>
   <button id="tTake">TAKE</button>
   <button id="craft2Btn">CRAFT</button>

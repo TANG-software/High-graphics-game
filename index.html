@@ -246,6 +246,7 @@
 <button id="setBtn" title="Settings">&#9881;</button>
 
 <div id="tbtns">
+  <button id="tRun">RUN</button>
   <button id="tUse">USE</button>
   <button id="tTake">TAKE</button>
   <button id="craft2Btn">CRAFT</button>
@@ -60955,7 +60956,9 @@ const HUMAN={group:null,mixer:null,ok:false};
       if(gltf.animations&&gltf.animations.length){
         HUMAN.mixer=new T.AnimationMixer(g);
         const act=HUMAN.mixer.clipAction(gltf.animations[0]);
-        act.play();
+        act.setLoop(T.LoopRepeat,Infinity);
+        act.enabled=true; act.setEffectiveWeight(1); act.play();
+        HUMAN.action=act;
       }
       HUMAN.ok=true;
     },function(err){ console.warn('gltf parse failed',err); });
@@ -61806,11 +61809,10 @@ const THROW={active:false,mesh:null,pos:new T.Vector3(),vel:new T.Vector3(),t:0}
 })();
 function useItem(){
   const sel=HOT.items[HOT.sel];
-  if(sel){
-    const def=ITEM_DEFS[sel.defId];
-    if(def&&def.food){ eatItem(sel); return; }
-  }
-  /* throw a stone if you carry one, otherwise eat the first food */
+  if(!sel){ toast('Nothing selected'); return; }
+  const sdef=ITEM_DEFS[sel.defId];
+  if(sdef&&sdef.food){ eatItem(sel); return; }
+  if(sel.defId!=='IT_STONE_01'){ toast('Nothing to use with '+sdef.name); return; }
   if(invCount('IT_STONE_01')>0){
     invTake('IT_STONE_01',1);
     renderInv();
@@ -62142,7 +62144,7 @@ function tryPickup(){
   let ix=player.x, iz=player.z;
   if(VIEW.mode===0){
     const fw=new T.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));
-    ix=player.x+fw.x*2.0; iz=player.z+fw.z*2.0;
+    ix=player.x+fw.x*1.8; iz=player.z+fw.z*1.8;
   }
   if(pickupCool>0)return;
   pickupCool=0.45;
@@ -62163,7 +62165,8 @@ function tryPickup(){
     }else toast('No room in the inventory');
     return;
   }
-  const near=nearestSolid(ix,iz,NEAR_M);
+  let near=nearestSolid(ix,iz,NEAR_M+1.2);
+  if(!near&&VIEW.mode===0) near=nearestSolid(player.x,player.z,NEAR_M+1.2);
   /* plants first: pick fibre and berries from the herbs */
   let bestHerb=null,bh=9;
   for(let i=0;i<HERBS.length;i++){
@@ -62437,6 +62440,7 @@ function renderCraft(){
   craftListEl.appendChild(sl);
 }
 
+const RUN={on:false};
 const DRIVE={on:false,speed:0,heading:0,profile:0,
   caps:[10,19,28],accel:false,brake:false,rev:false,
   names:['ECO','SPORTS','EMERGENCY']};
@@ -62689,6 +62693,8 @@ holdBtn('tZin',function(){camDistTarget=clamp(camDistTarget*0.82,1.9,11);});
 holdBtn('tZout',function(){camDistTarget=clamp(camDistTarget*1.22,1.9,11);});
 holdBtn('tMap',function(){setMap(!mapOpen);});
 holdBtn('tSet',function(){toggleSettings();});
+const rb=document.getElementById('tRun');
+if(rb)rb.addEventListener('click',function(){RUN.on=!RUN.on;rb.style.color=RUN.on?'#9fe0a8':'#f4eed6';rb.textContent=RUN.on?'RUN ON':'RUN';});
 holdBtn('tUse',function(){useItem();});
 holdBtn('tTake',function(){tryPickup();});
 holdBtn('tInv',function(){toggleInventory();});
@@ -62723,10 +62729,11 @@ function update(dt){
     ix+=touchStick.dx;
     iz-=touchStick.dy;
   }
+  if(RUN.on&&Math.hypot(ix,iz)<0.05){ ix=-Math.sin(camYaw); iz=-Math.cos(camYaw); }
   const mag=Math.min(1,Math.hypot(ix,iz));
   if(mag>0.001){ix/=Math.hypot(ix,iz);iz/=Math.hypot(ix,iz);}
 
-  const run=!!(keys['shift'])||runBtn;
+  const run=!!(keys['shift'])||runBtn||RUN.on;
   const targetSpeed=mag>0.02?(run?6.4:2.7)*mag:0;
   player.speed=lerp(player.speed,targetSpeed,Math.min(1,dt*9));
 
@@ -62906,7 +62913,11 @@ function update(dt){
     updateLOD(player.x,player.z);
     updateThrow(dt); updateCarAim(dt); updateDust(dt);
     updateVitals(dt);
-    if(HUMAN.mixer) HUMAN.mixer.update(dt*Math.max(0.35,Math.min(2.2,player.speed*0.55)));
+    if(HUMAN.mixer){
+    const spd2=player.speed;
+    if(HUMAN.action) HUMAN.action.timeScale=Math.min(2.4,spd2>0.2?(0.75+spd2*0.28):0.35);
+    HUMAN.mixer.update(dt);
+  }
   if(vitT>0.12){vitT=0;renderVitals();
     const du=document.getElementById('driveUI');
     if(du)du.style.display=DRIVE.on?'flex':'none';
@@ -63067,7 +63078,7 @@ window.__KCC={player,camera,scene,renderer,player3,trees:trees,
   get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},
   fillGrass:function(){updateGrass(player.x,player.z,true);},
   get herbs(){return {placed:HERBS.length,shown:herbMesh.count,flowers:flowerMesh.count,first:HERBS[0]};},
-  VIT:VIT,HOT:HOT,renderHotbar:renderHotbar,CAR:CAR,DRIVE:DRIVE,HUMAN:HUMAN,enterCar:enterCar,VIEW:VIEW,cycleView:cycleView,cycleDriveMode:cycleDriveMode,carAction:carAction,carAim:function(){return carAim;},carToggle:function(){return carToggle();},useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
+  VIT:VIT,HOT:HOT,RUN:RUN,renderHotbar:renderHotbar,CAR:CAR,DRIVE:DRIVE,HUMAN:HUMAN,enterCar:enterCar,VIEW:VIEW,cycleView:cycleView,cycleDriveMode:cycleDriveMode,carAction:carAction,carAim:function(){return carAim;},carToggle:function(){return carToggle();},useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
   get grass(){let n=0,t=0;grassChunks.forEach(m=>{n++;t+=m.count;});return {tiles:n,tufts:t,queue:grassQueue.length};},CULL_UNI:CULL_UNI,
   get lodObjs(){return LOD_OBJS.length;},lodQuery:lodQuery,lodGrid:lodGrid,updateLOD:updateLOD,
   get measure(){return measure;},
