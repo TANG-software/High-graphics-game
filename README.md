@@ -43,7 +43,7 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Aim to interact** — a crosshair sits at the centre of the screen. Aim at the **cab end** of the housecar and a **DRIVE** button appears; aim at the **rear** and **GO INSIDE** appears. Press the button to act.
 
-**The player model** — the supplied `human_coat.glb` is parsed with its skeleton and animation: 23 bones, skin weights and a 23-channel clip sampled every frame. It replaces the procedural body and is scaled to 1.5 m.
+**The player model** — the supplied `human_coat.glb` is loaded with the **official three.js GLTFLoader** (inlined, no CDN), so its skeleton, skin weights and animation play exactly as authored. Scaled to 1.5 m, it replaces the procedural body.
 
 **The housecar** — the supplied glTF model (132 parts, 31 materials, 98,580 vertices) is parsed and merged into 31 draw calls, parked on the shoulder of the road at the spawn, parallel to the highway. It is solid, and **E** at the door takes you inside; **E** again steps out. The interior is a camera view inside the body; **L** toggles the lights.
 

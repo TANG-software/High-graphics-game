@@ -2468,30 +2468,37 @@ const player3=buildCharacter();
 player3.root.scale.setScalar(PLAYER_H/1.73);
 scene.add(player3.root);
 
-/* the real character model */
-const HUMAN={group:null,clip:null,t:0,ok:false,animate:false};
+/* the real character model, loaded with the official three.js GLTFLoader */
+const HUMAN={group:null,mixer:null,ok:false};
 (function(){
   const b64=window.__HUMAN_B64;
-  if(!b64) return;
+  if(!b64||!window.__GLTFLoader) return;
   try{
-    const parsed=parseSkinnedGLB(b64);
-    const g=parsed.group;
-    const bb=new T.Box3().setFromObject(g);
-    const sz=new T.Vector3();bb.getSize(sz);
-    const k=PLAYER_H/Math.max(sz.y,0.001);
-    g.scale.setScalar(k);
-    bb.setFromObject(g);
-    g.position.y=-bb.min.y;
-    g.rotation.y=Math.PI;
-    g.visible=false;   /* skinned bind is unreliable; keep the built character */
-    player3.root.add(g);
-    g.updateMatrixWorld(true);
-    g.traverse(function(o){
-      if(o.isSkinnedMesh&&o.skeleton){ o.bind(o.skeleton,new T.Matrix4()); }
-      if(o.isMesh||o.isSkinnedMesh){ o.frustumCulled=false; o.visible=true; }
-    });
-    HUMAN.group=g;HUMAN.clip=parsed.clip;HUMAN.ok=true;
-    if(parsed.clip) sampleClip(parsed.clip,0);
+    const bin=atob(b64);
+    const buf=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) buf[i]=bin.charCodeAt(i);
+    const loader=new window.__GLTFLoader();
+    loader.parse(buf.buffer,'',function(gltf){
+      const g=gltf.scene;
+      const bb=new T.Box3().setFromObject(g);
+      const sz=new T.Vector3();bb.getSize(sz);
+      const k=PLAYER_H/Math.max(sz.y,0.001);
+      g.scale.setScalar(k);
+      bb.setFromObject(g);
+      g.position.y=-bb.min.y;
+      g.traverse(function(o){
+        if(o.isMesh||o.isSkinnedMesh){ o.castShadow=true; o.frustumCulled=false; }
+      });
+      player3.root.traverse(function(o){ if(o.isMesh) o.visible=false; });
+      player3.root.add(g);
+      HUMAN.group=g;
+      if(gltf.animations&&gltf.animations.length){
+        HUMAN.mixer=new T.AnimationMixer(g);
+        const act=HUMAN.mixer.clipAction(gltf.animations[0]);
+        act.play();
+      }
+      HUMAN.ok=true;
+    },function(err){ console.warn('gltf parse failed',err); });
   }catch(err){ console.warn('human model failed',err); }
 })();
 
@@ -4421,10 +4428,7 @@ function update(dt){
     updateLOD(player.x,player.z);
     updateThrow(dt); updateCarAim(dt); updateDust(dt);
     updateVitals(dt);
-    if(HUMAN.ok&&HUMAN.clip&&HUMAN.animate){
-    HUMAN.t+=dt*(0.6+player.speed*0.55);
-    sampleClip(HUMAN.clip,HUMAN.t);
-  }
+    if(HUMAN.mixer) HUMAN.mixer.update(dt*Math.max(0.35,Math.min(2.2,player.speed*0.55)));
   if(vitT>0.12){vitT=0;renderVitals();
     const du=document.getElementById('driveUI');
     if(du)du.style.display=DRIVE.on?'flex':'none';
