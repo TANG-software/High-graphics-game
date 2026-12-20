@@ -4113,8 +4113,8 @@ document.getElementById('setClose').addEventListener('click',function(){toggleSe
 document.getElementById('invClose').addEventListener('click',function(){toggleInventory(false);});
 const cbEl=document.getElementById('craftBtn'); if(cbEl)cbEl.addEventListener('click',function(){toggleCraft();});
 document.getElementById('craftClose').addEventListener('click',function(){toggleCraft(false);});
-document.getElementById('craft2Btn').addEventListener('click',function(){toggleCraft();});
-document.getElementById('viewBtn').addEventListener('click',function(){cycleView();});
+const c2=document.getElementById('craft2Btn'); if(c2)c2.addEventListener('click',function(){toggleCraft();});
+const vb=document.getElementById('viewBtn'); if(vb)vb.addEventListener('click',function(e){e.stopPropagation();cycleView();});
 (function(){
   const hold=function(id,on,off){
     const el=document.getElementById(id);
@@ -4166,6 +4166,7 @@ stickEl.addEventListener('pointerleave',stickEnd);
 /* --- touch buttons --- */
 function holdBtn(id,onDown,onUp){
   const el=document.getElementById(id);
+  if(!el) return;
   el.addEventListener('pointerdown',function(e){e.preventDefault();onDown();});
   el.addEventListener('pointerup',function(e){e.preventDefault();if(onUp)onUp();});
   el.addEventListener('pointercancel',function(){if(onUp)onUp();});
@@ -4361,8 +4362,16 @@ function update(dt){
     if(Math.abs(DRIVE.speed)>0.4) toast;
     /* chase camera */
     const fw2=new T.Vector3(Math.sin(CAR.root.rotation.y),0,Math.cos(CAR.root.rotation.y));
-    camera.position.set(cp.x-fw2.x*11, cp.y+5.2, cp.z-fw2.z*11);
-    camera.lookAt(cp.x+fw2.x*4, cp.y+1.8, cp.z+fw2.z*4);
+    if(VIEW.mode===0){
+      camera.position.set(cp.x+fw2.x*2.6, cp.y+1.75, cp.z+fw2.z*2.6);
+      camera.lookAt(cp.x+fw2.x*12, cp.y+1.45, cp.z+fw2.z*12);
+    }else if(VIEW.mode===2){
+      camera.position.set(cp.x-fw2.x*16, cp.y+11, cp.z-fw2.z*16);
+      camera.lookAt(cp.x+fw2.x*4, cp.y+1.2, cp.z+fw2.z*4);
+    }else{
+      camera.position.set(cp.x-fw2.x*11, cp.y+5.2, cp.z-fw2.z*11);
+      camera.lookAt(cp.x+fw2.x*4, cp.y+1.8, cp.z+fw2.z*4);
+    }
     sun.position.set(player.x-90,player.y+120,player.z-70);
     sun.target.position.set(player.x,player.y,player.z);
     sun.target.updateMatrixWorld();

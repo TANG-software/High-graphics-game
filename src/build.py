@@ -190,6 +190,10 @@ HEAD = """<!doctype html>
   #dMode{background:rgba(30,80,40,.6);border-color:#9fe0a8;color:#d8ffdd}
   #dExit{background:rgba(90,30,30,.6);border-color:#e8a0a0;color:#ffd8d8}
   @media (orientation:portrait){ #cross{display:none} }
+  .vbtn{position:fixed;right:12px;top:12px;width:52px;height:52px;border-radius:50%;background:none;
+    border:2px solid rgba(255,255,255,.35);color:#f0ead0;font-size:12px;font-weight:700;font-family:inherit;
+    letter-spacing:.06em;cursor:pointer;z-index:11;text-shadow:0 1px 4px #000}
+  #driveUI #dView{min-width:52px;height:52px;border-radius:50%;font-size:11px}
 </style>
 </head>
 <body>
@@ -211,8 +215,8 @@ HEAD = """<!doctype html>
   <div class="lbl">Forest Map</div>
 </div>
 
-<button id="viewBtn" class="card" title="Change view (V)">3P</button>
 
+<button id="viewBtn" class="vbtn" title="View">3P</button>
 <div id="driveUI">
   <button id="dLeft">&#9664; STEER</button>
   <button id="dAccel">ACCEL</button>
@@ -291,18 +295,8 @@ HEAD = """<!doctype html>
 
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
-  <div id="tbtns">
-    <button class="tbtn" id="tRun">RUN</button>
-    <button class="tbtn" id="tUse">USE</button>
-    <button class="tbtn" id="tTake">TAKE</button>
-    <button class="tbtn" id="tMap">MAP</button>
-    <button class="tbtn" id="tInv">INV</button>
-    <button class="tbtn" id="tMeasure">MEAS</button>
-    <button class="tbtn" id="craft2Btn">CRAFT</button>
-    <button class="tbtn" id="tSet">&#9881;</button>
-    <button class="tbtn" id="tZin">+</button>
-    <button class="tbtn" id="tZout">&#8722;</button>
-  </div>
+</div>
+
 </div>
 <div id="hotbar"></div>
 

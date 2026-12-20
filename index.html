@@ -185,6 +185,10 @@
   #dMode{background:rgba(30,80,40,.6);border-color:#9fe0a8;color:#d8ffdd}
   #dExit{background:rgba(90,30,30,.6);border-color:#e8a0a0;color:#ffd8d8}
   @media (orientation:portrait){ #cross{display:none} }
+  .vbtn{position:fixed;right:12px;top:12px;width:52px;height:52px;border-radius:50%;background:none;
+    border:2px solid rgba(255,255,255,.35);color:#f0ead0;font-size:12px;font-weight:700;font-family:inherit;
+    letter-spacing:.06em;cursor:pointer;z-index:11;text-shadow:0 1px 4px #000}
+  #driveUI #dView{min-width:52px;height:52px;border-radius:50%;font-size:11px}
 </style>
 </head>
 <body>
@@ -206,8 +210,8 @@
   <div class="lbl">Forest Map</div>
 </div>
 
-<button id="viewBtn" class="card" title="Change view (V)">3P</button>
 
+<button id="viewBtn" class="vbtn" title="View">3P</button>
 <div id="driveUI">
   <button id="dLeft">&#9664; STEER</button>
   <button id="dAccel">ACCEL</button>
@@ -286,18 +290,8 @@
 
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
-  <div id="tbtns">
-    <button class="tbtn" id="tRun">RUN</button>
-    <button class="tbtn" id="tUse">USE</button>
-    <button class="tbtn" id="tTake">TAKE</button>
-    <button class="tbtn" id="tMap">MAP</button>
-    <button class="tbtn" id="tInv">INV</button>
-    <button class="tbtn" id="tMeasure">MEAS</button>
-    <button class="tbtn" id="craft2Btn">CRAFT</button>
-    <button class="tbtn" id="tSet">&#9881;</button>
-    <button class="tbtn" id="tZin">+</button>
-    <button class="tbtn" id="tZout">&#8722;</button>
-  </div>
+</div>
+
 </div>
 <div id="hotbar"></div>
 
@@ -57890,8 +57884,8 @@ document.getElementById('setClose').addEventListener('click',function(){toggleSe
 document.getElementById('invClose').addEventListener('click',function(){toggleInventory(false);});
 const cbEl=document.getElementById('craftBtn'); if(cbEl)cbEl.addEventListener('click',function(){toggleCraft();});
 document.getElementById('craftClose').addEventListener('click',function(){toggleCraft(false);});
-document.getElementById('craft2Btn').addEventListener('click',function(){toggleCraft();});
-document.getElementById('viewBtn').addEventListener('click',function(){cycleView();});
+const c2=document.getElementById('craft2Btn'); if(c2)c2.addEventListener('click',function(){toggleCraft();});
+const vb=document.getElementById('viewBtn'); if(vb)vb.addEventListener('click',function(e){e.stopPropagation();cycleView();});
 (function(){
   const hold=function(id,on,off){
     const el=document.getElementById(id);
@@ -57943,6 +57937,7 @@ stickEl.addEventListener('pointerleave',stickEnd);
 /* --- touch buttons --- */
 function holdBtn(id,onDown,onUp){
   const el=document.getElementById(id);
+  if(!el) return;
   el.addEventListener('pointerdown',function(e){e.preventDefault();onDown();});
   el.addEventListener('pointerup',function(e){e.preventDefault();if(onUp)onUp();});
   el.addEventListener('pointercancel',function(){if(onUp)onUp();});
@@ -58138,8 +58133,16 @@ function update(dt){
     if(Math.abs(DRIVE.speed)>0.4) toast;
     /* chase camera */
     const fw2=new T.Vector3(Math.sin(CAR.root.rotation.y),0,Math.cos(CAR.root.rotation.y));
-    camera.position.set(cp.x-fw2.x*11, cp.y+5.2, cp.z-fw2.z*11);
-    camera.lookAt(cp.x+fw2.x*4, cp.y+1.8, cp.z+fw2.z*4);
+    if(VIEW.mode===0){
+      camera.position.set(cp.x+fw2.x*2.6, cp.y+1.75, cp.z+fw2.z*2.6);
+      camera.lookAt(cp.x+fw2.x*12, cp.y+1.45, cp.z+fw2.z*12);
+    }else if(VIEW.mode===2){
+      camera.position.set(cp.x-fw2.x*16, cp.y+11, cp.z-fw2.z*16);
+      camera.lookAt(cp.x+fw2.x*4, cp.y+1.2, cp.z+fw2.z*4);
+    }else{
+      camera.position.set(cp.x-fw2.x*11, cp.y+5.2, cp.z-fw2.z*11);
+      camera.lookAt(cp.x+fw2.x*4, cp.y+1.8, cp.z+fw2.z*4);
+    }
     sun.position.set(player.x-90,player.y+120,player.z-70);
     sun.target.position.set(player.x,player.y,player.z);
     sun.target.updateMatrixWorld();
