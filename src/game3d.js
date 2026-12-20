@@ -4423,9 +4423,9 @@ function update(dt){
       cp.z+fwd.z*CAR.ipos+rgt.z*CAR.iside);
     camera.position.copy(eye);
     const look=new T.Vector3(
-      eye.x-Math.sin(camYaw)*Math.cos(camPitch)*10,
-      eye.y+Math.sin(-camPitch)*10,
-      eye.z-Math.cos(camYaw)*Math.cos(camPitch)*10);
+      eye.x-Math.sin(camYaw)*Math.cos(clamp(isFinite(camPitch)?camPitch:0.15,-0.9,0.9))*10,
+      eye.y-Math.sin(clamp(isFinite(camPitch)?camPitch:0.15,-0.9,0.9))*10,
+      eye.z-Math.cos(camYaw)*Math.cos(clamp(isFinite(camPitch)?camPitch:0.15,-0.9,0.9))*10);
     camera.lookAt(look);
     return;
   }
@@ -4545,13 +4545,16 @@ function update(dt){
     const eye=new T.Vector3(player.x,player.y+1.42,player.z);
     const fw=new T.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));
     camera.position.copy(eye);
-    camera.lookAt(eye.x+fw.x*10, eye.y-0.05+Math.sin(-camPitch)*10, eye.z+fw.z*10);
+    const lp=clamp(isFinite(camPitch)?camPitch:0.15,-0.9,0.9);
+    camera.lookAt(eye.x+fw.x*10, eye.y-Math.sin(lp)*10, eye.z+fw.z*10);
   }
   if(!CAR.inside&&!firstP&&!player3.root.visible) player3.root.visible=true;
-  if(VIEW.mode===2){
-    camera.position.set(camTarget.x+Math.sin(camYaw)*11,camTarget.y+7.5,camTarget.z+Math.cos(camYaw)*11);
+  if(!firstP){
+    if(VIEW.mode===2){
+      camera.position.set(camTarget.x+Math.sin(camYaw)*11,camTarget.y+7.5,camTarget.z+Math.cos(camYaw)*11);
+    }
+    camera.lookAt(camTarget);
   }
-  camera.lookAt(camTarget);
 
   /* --- world follow --- */
   sun.position.set(player.x-90,player.y+120,player.z-70);
