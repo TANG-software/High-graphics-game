@@ -2491,7 +2491,7 @@ const HUMAN={group:null,mixer:null,ok:false};
       });
       player3.root.traverse(function(o){ if(o.isMesh) o.visible=false; });
       player3.root.add(g);
-      HUMAN.group=g;
+      HUMAN.group=g;HUMAN.baseY=g.position.y;
       if(gltf.animations&&gltf.animations.length){
         HUMAN.mixer=new T.AnimationMixer(g);
         const act=HUMAN.mixer.clipAction(gltf.animations[0]);
@@ -3235,6 +3235,7 @@ function parseGLB(b64){
     geo.setAttribute('normal',new T.Float32BufferAttribute(g.nor,3));
     geo.setIndex(g.idx);
     const md=(json.materials&&json.materials[mi])||{};
+    const mname=(md.name||'').toLowerCase();
     const pbr=md.pbrMetallicRoughness||{};
     const c=pbr.baseColorFactor||[0.8,0.8,0.8,1];
     const em=md.emissiveFactor||[0,0,0];
@@ -3247,8 +3248,12 @@ function parseGLB(b64){
         md.extensions.KHR_materials_emissive_strength.emissiveStrength:1
     });
     mat.side=T.DoubleSide;
+    if(mname.indexOf('glass')>=0||mname.indexOf('window')>=0||mname.indexOf('mirror')>=0){
+      mat.transparent=true; mat.opacity=0.22; mat.color.setHex(0xbfd6e0);
+      mat.metalness=0.1; mat.roughness=0.08; mat.depthWrite=false;
+    }
     const mesh=new T.Mesh(geo,mat);
-    mesh.castShadow=true;mesh.receiveShadow=true;
+    mesh.castShadow=!mat.transparent;mesh.receiveShadow=!mat.transparent;
     group.add(mesh);
     group.userData.meshes.push(mesh);
   });
@@ -4017,6 +4022,7 @@ function carAction(){
   else if(carAim==='enter'){ enterCar('inside'); }
 }
 function enterCar(mode){
+  CAR.enterT=0; CAR.enterFrom=camera.position.clone();
   CAR.inside=true;
   CAR.mode=mode;
   DRIVE.on=(mode==='drive');
@@ -4298,6 +4304,13 @@ function update(dt){
   player.y=groundH(player.x,player.z);
   player3.root.position.set(player.x,player.y,player.z);
   player3.root.rotation.y=player.yaw;
+  if(HUMAN.group){
+    HUMAN.walkT=(HUMAN.walkT||0)+dt*(2.2+player.speed*1.5);
+    const amp=Math.min(1,player.speed/2.6);
+    HUMAN.group.position.y=(HUMAN.baseY||0)+Math.abs(Math.sin(HUMAN.walkT))*0.05*amp;
+    HUMAN.group.rotation.z=Math.sin(HUMAN.walkT)*0.035*amp;
+    HUMAN.group.rotation.x=amp*0.06;
+  }
 
   /* --- walk cycle --- */
   const spd=player.speed;
@@ -4374,8 +4387,22 @@ function update(dt){
       camTarget.z+(camera.position.z-camTarget.z)*hitF
     );
   }
-  const cgh=groundH(camera.position.x,camera.position.z)+0.45;
-  if(camera.position.y<cgh)camera.position.y=cgh;
+  const firstP=(!CAR.inside&&VIEW.mode===0);
+  if(!firstP){
+    const cgh=groundH(camera.position.x,camera.position.z)+0.45;
+    if(camera.position.y<cgh)camera.position.y=cgh;
+    camera.lookAt(camTarget);
+  }
+  if(CAR.enterT!==undefined&&CAR.enterT<1){
+    CAR.enterT=Math.min(1,CAR.enterT+dt*1.8);
+    const cp0=CAR.root.position, a0=CAR.root.rotation.y;
+    const f0=new T.Vector3(Math.sin(a0),0,Math.cos(a0));
+    const to=new T.Vector3(cp0.x+f0.x*3.4,cp0.y+1.75,cp0.z+f0.z*3.4);
+    const e=CAR.enterT*CAR.enterT*(3-2*CAR.enterT);
+    camera.position.lerpVectors(CAR.enterFrom,to,e);
+    camera.lookAt(cp0.x+f0.x*12,cp0.y+1.5,cp0.z+f0.z*12);
+    if(CAR.enterT<1) return;
+  }
   if(CAR.inside&&CAR.mode==='inside'){
     const cp=CAR.root.position;
     const a=CAR.root.rotation.y;
@@ -4489,13 +4516,12 @@ function update(dt){
     camera.lookAt(cp.x+dx*L, cp.y+CAR.h*0.42, cp.z+dz*L);
     return;
   }
-  if(!CAR.inside&&VIEW.mode===0){
+  if(firstP){
     player3.root.visible=false;
     const eye=new T.Vector3(player.x,player.y+1.42,player.z);
     const fw=new T.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));
     camera.position.copy(eye);
     camera.lookAt(eye.x+fw.x*10, eye.y-0.05+Math.sin(-camPitch)*10, eye.z+fw.z*10);
-    return;
   }
   if(!CAR.inside&&!player3.root.visible) player3.root.visible=true;
   if(VIEW.mode===2){
