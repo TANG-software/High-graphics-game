@@ -4547,7 +4547,7 @@ function update(dt){
     camera.position.copy(eye);
     camera.lookAt(eye.x+fw.x*10, eye.y-0.05+Math.sin(-camPitch)*10, eye.z+fw.z*10);
   }
-  if(!CAR.inside&&!player3.root.visible) player3.root.visible=true;
+  if(!CAR.inside&&!firstP&&!player3.root.visible) player3.root.visible=true;
   if(VIEW.mode===2){
     camera.position.set(camTarget.x+Math.sin(camYaw)*11,camTarget.y+7.5,camTarget.z+Math.cos(camYaw)*11);
   }
