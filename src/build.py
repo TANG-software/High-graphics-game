@@ -172,10 +172,19 @@ HEAD = """<!doctype html>
   #carBtn.dr{background:rgba(30,80,40,.72);border-color:#9fe0a8}
   #carBtn.in{background:rgba(80,60,20,.72);border-color:#e8d99f}
   @media (orientation:portrait){ #cross{display:none} }
+  #viewBtn{position:fixed;right:14px;top:346px;width:40px;height:40px;padding:0;font-size:11px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;color:#e8d99f;z-index:11;font-family:inherit;letter-spacing:.06em}
+  #driveUI{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:none;gap:10px;z-index:11;align-items:center}
+  #driveUI button{min-width:66px;height:52px;border-radius:12px;font-size:11px;font-weight:700;letter-spacing:.08em;
+    font-family:inherit;color:#eaf0d8;background:rgba(16,22,14,.55);border:1px solid rgba(214,196,140,.45);cursor:pointer}
+  #driveUI button:active{background:rgba(200,181,122,.55);color:#15200f}
+  #dMode{background:rgba(30,80,40,.6);border-color:#9fe0a8;color:#d8ffdd}
+  #dExit{background:rgba(90,30,30,.6);border-color:#e8a0a0;color:#ffd8d8}
+  @media (orientation:portrait){ #cross{display:none} }
 </style>
 </head>
 <body>
-<div id="cross"></div>
+<div id="cross" style="display:none"></div>
 <button id="carBtn">DRIVE</button>
 <div id="rotate"><b>&#128241;</b><span>Rotate your phone to landscape</span></div>
 <canvas id="scene"></canvas>
@@ -195,6 +204,17 @@ HEAD = """<!doctype html>
 
 <button id="setBtn" class="card" title="Settings">&#9881;</button>
 <button id="craftBtn" class="card" title="Crafting">&#9874;</button>
+<button id="viewBtn" class="card" title="Change view (V)">3P</button>
+
+<div id="driveUI">
+  <button id="dLeft">&#9664; STEER</button>
+  <button id="dAccel">ACCEL</button>
+  <button id="dBrake">BRAKE</button>
+  <button id="dRev">REVERSE</button>
+  <button id="dRight">STEER &#9654;</button>
+  <button id="dMode">ECO</button>
+  <button id="dExit">EXIT</button>
+</div>
 
 <div id="vitals" class="card">
   <div class="vrow"><span>Health</span><div class="bar"><i id="hpBar"></i></div><b id="hpTxt">100%</b></div>

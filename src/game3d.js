@@ -2530,6 +2530,15 @@ player3.root.rotation.y=player.yaw;
 let camYaw=-0.99, camPitch=0.20, camDist=3.6, camDistTarget=3.6, snapCam=true;
 const camPos=new T.Vector3();
 const camTarget=new T.Vector3();
+const VIEW={mode:1,names:['FIRST PERSON','THIRD PERSON','FAR VIEW']};
+function cycleView(){
+  VIEW.mode=(VIEW.mode+1)%3;
+  const c=document.getElementById('cross');
+  if(c)c.style.display=(VIEW.mode===0)?'block':'none';
+  const b=document.getElementById('viewBtn');
+  if(b)b.textContent=VIEW.mode===0?'1P':(VIEW.mode===1?'3P':'FAR');
+  toast(VIEW.names[VIEW.mode]);
+}
 camera.position.set(player.x,player.y+2.2,player.z+5);
 
 const keys=Object.create(null);
@@ -2553,6 +2562,8 @@ window.addEventListener('keydown',e=>{
   if(e.key==='q'||e.key==='Q'){e.preventDefault();useItem();return;}
   if(e.key==='e'||e.key==='E'){ if(carToggle()) return; }
   if(e.key==='l'||e.key==='L'){e.preventDefault();CAR.lights=!CAR.lights;toast(CAR.lights?'Lights on':'Lights off');return;}
+  if(e.key==='v'||e.key==='V'){e.preventDefault();cycleView();return;}
+  if(e.key==='m'||e.key==='M'){e.preventDefault();if(DRIVE.on)cycleDriveMode();return;}
   if(e.key==='F3'){e.preventDefault();toggleDebug();return;}
   if(e.key==='c'||e.key==='C'){e.preventDefault();toggleCraft();return;}
   if(e.key==='r'||e.key==='R'){e.preventDefault();if(VIT.dead){VIT.dead=false;VIT.health=40;toast('You get up');}return;}
@@ -3015,6 +3026,7 @@ function parseGLB(b64){
       emissiveIntensity:(md.extensions&&md.extensions.KHR_materials_emissive_strength)?
         md.extensions.KHR_materials_emissive_strength.emissiveStrength:1
     });
+    mat.side=T.DoubleSide;
     const mesh=new T.Mesh(geo,mat);
     mesh.castShadow=true;mesh.receiveShadow=true;
     group.add(mesh);
@@ -3714,7 +3726,15 @@ function renderCraft(){
   craftListEl.appendChild(sl);
 }
 
-const DRIVE={on:false,speed:0,heading:0};
+const DRIVE={on:false,speed:0,heading:0,profile:0,
+  caps:[10,19,28],accel:false,brake:false,rev:false,
+  names:['ECO','SPORTS','EMERGENCY']};
+function cycleDriveMode(){
+  DRIVE.profile=(DRIVE.profile+1)%3;
+  const b=document.getElementById('dMode');
+  if(b)b.textContent=DRIVE.names[DRIVE.profile];
+  toast(DRIVE.names[DRIVE.profile]+' · top '+DRIVE.caps[DRIVE.profile]+' m/s');
+}
 const RAIM=new T.Raycaster();
 let carAim=null, carAimT=0;
 function updateCarAim(dt){
@@ -3750,6 +3770,8 @@ function enterCar(mode){
   DRIVE.speed=0;
   player3.root.visible=false;
   if(carBtnEl)carBtnEl.style.display='none';
+  const du=document.getElementById('driveUI');
+  if(du)du.style.display=(mode==='drive')?'flex':'none';
   toast(mode==='drive'?'Driving · W/S throttle, A/D steer, E to step out'
                       :'Inside the housecar · sleep on the bed · E to step out');
 }
@@ -3761,6 +3783,8 @@ function carToggle(){
     const cp=CAR.root.position, a=CAR.root.rotation.y;
     player.x=cp.x+Math.sin(a+1.57)*3.2; player.z=cp.z+Math.cos(a+1.57)*3.2;
     player.y=groundH(player.x,player.z);
+    const du2=document.getElementById('driveUI');
+    if(du2)du2.style.display='none';
     toast('You step out of the housecar');
     return true;
   }
@@ -3886,6 +3910,24 @@ document.getElementById('invClose').addEventListener('click',function(){toggleIn
 document.getElementById('craftBtn').addEventListener('click',function(){toggleCraft();});
 document.getElementById('craftClose').addEventListener('click',function(){toggleCraft(false);});
 document.getElementById('craft2Btn').addEventListener('click',function(){toggleCraft();});
+document.getElementById('viewBtn').addEventListener('click',function(){cycleView();});
+(function(){
+  const hold=function(id,on,off){
+    const el=document.getElementById(id);
+    if(!el)return;
+    el.addEventListener('pointerdown',function(e){e.preventDefault();on();});
+    el.addEventListener('pointerup',function(e){e.preventDefault();off();});
+    el.addEventListener('pointerleave',function(){off();});
+    el.addEventListener('pointercancel',function(){off();});
+  };
+  hold('dAccel',function(){DRIVE.accel=true;},function(){DRIVE.accel=false;});
+  hold('dBrake',function(){DRIVE.brake=true;},function(){DRIVE.brake=false;});
+  hold('dRev',function(){DRIVE.rev=true;},function(){DRIVE.rev=false;});
+  hold('dLeft',function(){keys['a']=true;},function(){keys['a']=false;});
+  hold('dRight',function(){keys['d']=true;},function(){keys['d']=false;});
+  const dm=document.getElementById('dMode'); if(dm)dm.addEventListener('click',function(){cycleDriveMode();});
+  const dx=document.getElementById('dExit'); if(dx)dx.addEventListener('click',function(){carToggle();});
+})();
 if(carBtnEl)carBtnEl.addEventListener('click',function(e){e.stopPropagation();carAction();});
 
 /* --- touch joystick --- */
@@ -4089,12 +4131,18 @@ function update(dt){
     if(keys['s']||keys['arrowdown']) th-=1;
     if(keys['a']||keys['arrowleft']) st+=1;
     if(keys['d']||keys['arrowright']) st-=1;
-    if(touchStick.active){ th-=touchStick.dy; st-=touchStick.dx; }
+    if(touchStick.active){ st-=touchStick.dx; }
+    if(DRIVE.accel) th+=1;
+    if(DRIVE.brake) th-=1;
+    if(DRIVE.rev) th-=1;
     th=clamp(th,-1,1); st=clamp(st,-1,1);
+    const cap=DRIVE.caps[DRIVE.profile];
     if(DRIVE.on){
-      DRIVE.speed+=th*11*dt;
-      DRIVE.speed*=Math.max(0,1-1.4*dt);
-      DRIVE.speed=clamp(DRIVE.speed,-6,19);
+      const boost=1+DRIVE.profile*0.35;
+      DRIVE.speed+=th*11*boost*dt;
+      if(DRIVE.brake) DRIVE.speed*=Math.max(0,1-3.4*dt);
+      DRIVE.speed*=Math.max(0,1-1.2*dt);
+      DRIVE.speed=clamp(DRIVE.speed,-7,cap);
       if(Math.abs(DRIVE.speed)>0.15){
         DRIVE.heading+=st*1.15*dt*clamp(Math.abs(DRIVE.speed)/6,0.25,1)*Math.sign(DRIVE.speed);
       }
@@ -4111,6 +4159,21 @@ function update(dt){
     const fw2=new T.Vector3(Math.sin(CAR.root.rotation.y),0,Math.cos(CAR.root.rotation.y));
     camera.position.set(cp.x-fw2.x*11, cp.y+5.2, cp.z-fw2.z*11);
     camera.lookAt(cp.x+fw2.x*4, cp.y+1.8, cp.z+fw2.z*4);
+    sun.position.set(player.x-90,player.y+120,player.z-70);
+    sun.target.position.set(player.x,player.y,player.z);
+    sun.target.updateMatrixWorld();
+    sky.position.copy(camera.position);
+    updateGrass(player.x,player.z);
+    updateLOD(player.x,player.z);
+    updateThrow(dt); updateCarAim(dt); updateDust(dt);
+    updateVitals(dt);
+    if(vitT>0.12){vitT=0;renderVitals();
+    const du=document.getElementById('driveUI');
+    if(du)du.style.display=DRIVE.on?'flex':'none';
+  }
+    if(mapOpen)drawFullMap();
+    drawMinimap();
+    updatePlace();
     return;
   }
   if(false){
@@ -4122,6 +4185,16 @@ function update(dt){
     camera.position.set(cp.x-dx*L, cp.y+CAR.h*0.58, cp.z-dz*L);
     camera.lookAt(cp.x+dx*L, cp.y+CAR.h*0.42, cp.z+dz*L);
     return;
+  }
+  if(!CAR.inside&&VIEW.mode===0){
+    const eye=new T.Vector3(player.x,player.y+1.42,player.z);
+    const fw=new T.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));
+    camera.position.copy(eye);
+    camera.lookAt(eye.x+fw.x*10, eye.y-0.05+Math.sin(-camPitch)*10, eye.z+fw.z*10);
+    return;
+  }
+  if(VIEW.mode===2){
+    camera.position.set(camTarget.x+Math.sin(camYaw)*11,camTarget.y+7.5,camTarget.z+Math.cos(camYaw)*11);
   }
   camera.lookAt(camTarget);
 
@@ -4239,7 +4312,7 @@ window.__KCC={player,camera,scene,renderer,player3,trees:trees,
   get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},
   fillGrass:function(){updateGrass(player.x,player.z,true);},
   get herbs(){return {placed:HERBS.length,shown:herbMesh.count,flowers:flowerMesh.count,first:HERBS[0]};},
-  VIT:VIT,CAR:CAR,carAction:carAction,carAim:function(){return carAim;},carToggle:function(){return carToggle();},useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
+  VIT:VIT,CAR:CAR,DRIVE:DRIVE,enterCar:enterCar,VIEW:VIEW,cycleView:cycleView,cycleDriveMode:cycleDriveMode,carAction:carAction,carAim:function(){return carAim;},carToggle:function(){return carToggle();},useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
   get grass(){let n=0,t=0;grassChunks.forEach(m=>{n++;t+=m.count;});return {tiles:n,tufts:t,queue:grassQueue.length};},CULL_UNI:CULL_UNI,
   get lodObjs(){return LOD_OBJS.length;},lodQuery:lodQuery,lodGrid:lodGrid,updateLOD:updateLOD,
   get measure(){return measure;},
