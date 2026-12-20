@@ -37,6 +37,8 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Nothing changes as you walk** — there is no near/far visual swap any more. An object looks identical from every distance; only its solidity changes at 5 coordinates. The grass field is anchored to the world grid, so blades stay exactly where they are.
 
+**The housecar** — the supplied glTF model (132 parts, 31 materials, 98,580 vertices) is parsed and merged into 31 draw calls, parked on the shoulder of the road at the spawn, parallel to the highway. It is solid, and **E** at the door takes you inside; **E** again steps out. The interior is a camera view inside the body; **L** toggles the lights.
+
 **Health and stamina** — bars in the HUD with a day clock. Stamina above 50 slowly restores health. After **8 game hours awake** the player starts to tire: **−10 % stamina and −5 % health per 12 game hours**, continuously, until sleep. One real second is one game minute, so 8 game hours is about 8 real minutes. Sleeping in a crafted bed restores both and resets the timer.
 
 **Stones and throwing** — 500 stones lie on the ground; TAKE puts them in the inventory. USE throws one where the camera looks. Hit a fruit tree and a fruit drops to the ground for you to take.

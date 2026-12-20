@@ -2551,6 +2551,8 @@ window.addEventListener('keydown',e=>{
   if(e.key==='e'||e.key==='E'){e.preventDefault();tryPickup();return;}
   if(e.key==='f'||e.key==='F'){e.preventDefault();toggleMeasure();return;}
   if(e.key==='q'||e.key==='Q'){e.preventDefault();useItem();return;}
+  if(e.key==='e'||e.key==='E'){ if(carToggle()) return; }
+  if(e.key==='l'||e.key==='L'){e.preventDefault();CAR.lights=!CAR.lights;toast(CAR.lights?'Lights on':'Lights off');return;}
   if(e.key==='F3'){e.preventDefault();toggleDebug();return;}
   if(e.key==='c'||e.key==='C'){e.preventDefault();toggleCraft();return;}
   if(e.key==='r'||e.key==='R'){e.preventDefault();if(VIT.dead){VIT.dead=false;VIT.health=40;toast('You get up');}return;}
@@ -2916,7 +2918,138 @@ const crates=[];
   scene.add(mesh);
 })();
 
-/* ---------- stones lying on the ground ---------- */
+/* ==========================================================
+   THE HOUSECAR  (glTF binary, parsed and merged at load)
+   ========================================================== */
+const CAR={root:null,door:null,doorOpen:0,turret:null,inside:false,lights:false,
+           seat:new T.Vector3(),doorPos:new T.Vector3(),len:9};
+function parseGLB(b64){
+  const bin=atob(b64);
+  const u8=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+  const dv=new DataView(u8.buffer);
+  const jl=dv.getUint32(12,true);
+  const json=JSON.parse(new TextDecoder().decode(u8.subarray(20,20+jl)));
+  const binStart=20+jl+8;
+  function acc(i){
+    const a=json.accessors[i], bv=json.bufferViews[a.bufferView];
+    const off=(bv.byteOffset||0)+(a.byteOffset||0);
+    const comps={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type];
+    const out=new Float32Array(a.count*comps);
+    const ct=a.componentType;
+    for(let k=0;k<out.length;k++){
+      if(ct===5126) out[k]=dv.getFloat32(binStart+off+k*4,true);
+      else if(ct===5123) out[k]=dv.getUint16(binStart+off+k*2,true);
+      else if(ct===5125) out[k]=dv.getUint32(binStart+off+k*4,true);
+      else out[k]=u8[binStart+off+k];
+    }
+    return out;
+  }
+  /* world matrices */
+  const world=new Array(json.nodes.length);
+  const tmp=new T.Matrix4();
+  function walk(idx,parent){
+    const n=json.nodes[idx];
+    let m=new T.Matrix4();
+    if(n.matrix) m.fromArray(n.matrix);
+    else{
+      const t=n.translation||[0,0,0], r=n.rotation||[0,0,0,1], sc=n.scale||[1,1,1];
+      m.compose(new T.Vector3(t[0],t[1],t[2]),
+                new T.Quaternion(r[0],r[1],r[2],r[3]),
+                new T.Vector3(sc[0],sc[1],sc[2]));
+    }
+    m.premultiply(parent);
+    world[idx]=m;
+    (n.children||[]).forEach(function(c){walk(c,m);});
+  }
+  (json.scenes[json.scene||0].nodes||[]).forEach(function(i){walk(i,new T.Matrix4());});
+
+  /* merge every primitive into one geometry per material */
+  const groups=new Map();
+  const nm=new T.Matrix3(), v=new T.Vector3();
+  json.nodes.forEach(function(n,ni){
+    if(n.mesh===undefined) return;
+    const wm=world[ni]||new T.Matrix4();
+    nm.getNormalMatrix(wm);
+    for(const prim of json.meshes[n.mesh].primitives){
+      const mi=(prim.material===undefined?0:prim.material);
+      let g=groups.get(mi);
+      if(!g){g={pos:[],nor:[],idx:[]};groups.set(mi,g);}
+      const P=acc(prim.attributes.POSITION);
+      const N=prim.attributes.NORMAL!==undefined?acc(prim.attributes.NORMAL):null;
+      const base=g.pos.length/3;
+      for(let i=0;i<P.length;i+=3){
+        v.set(P[i],P[i+1],P[i+2]).applyMatrix4(wm);
+        g.pos.push(v.x,v.y,v.z);
+        if(N){ v.set(N[i],N[i+1],N[i+2]).applyMatrix3(nm).normalize(); g.nor.push(v.x,v.y,v.z); }
+        else g.nor.push(0,1,0);
+      }
+      if(prim.indices!==undefined){
+        const I=acc(prim.indices);
+        for(let i=0;i<I.length;i++) g.idx.push(base+I[i]);
+      }else{
+        for(let i=0;i<P.length/3;i++) g.idx.push(base+i);
+      }
+    }
+  });
+  const group=new T.Group();
+  groups.forEach(function(g,mi){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(g.pos,3));
+    geo.setAttribute('normal',new T.Float32BufferAttribute(g.nor,3));
+    geo.setIndex(g.idx);
+    const md=(json.materials&&json.materials[mi])||{};
+    const pbr=md.pbrMetallicRoughness||{};
+    const c=pbr.baseColorFactor||[0.8,0.8,0.8,1];
+    const em=md.emissiveFactor||[0,0,0];
+    const mat=new T.MeshStandardMaterial({
+      color:new T.Color(c[0],c[1],c[2]),
+      metalness:(pbr.metallicFactor===undefined?0.2:pbr.metallicFactor),
+      roughness:(pbr.roughnessFactor===undefined?0.7:pbr.roughnessFactor),
+      emissive:new T.Color(em[0],em[1],em[2]),
+      emissiveIntensity:(md.extensions&&md.extensions.KHR_materials_emissive_strength)?
+        md.extensions.KHR_materials_emissive_strength.emissiveStrength:1
+    });
+    const mesh=new T.Mesh(geo,mat);
+    mesh.castShadow=true;mesh.receiveShadow=true;
+    group.add(mesh);
+  });
+  return {group:group,json:json};
+}
+
+(function(){
+  const b64=window.__HOUSECAR_B64;
+  if(!b64) return;
+  const parsed=parseGLB(b64);
+  const car=parsed.group;
+  /* scale to a real 9 m housecar and sit it on the ground */
+  const box=new T.Box3().setFromObject(car);
+  const size=new T.Vector3();box.getSize(size);
+  const k=9/Math.max(size.x,size.z);
+  car.scale.setScalar(k);
+  box.setFromObject(car);
+  const c2=new T.Vector3();box.getCenter(c2);
+  car.position.set(-c2.x, -box.min.y, -c2.z);
+  const holder=new T.Group();
+  holder.add(car);
+  /* park it on the shoulder of the road at the spawn */
+  const PX=825, PZ=1345;
+  holder.position.set(PX,groundH(PX,PZ),PZ);
+  holder.rotation.y=Math.PI/2+0.06;
+  scene.add(holder);
+  CAR.root=holder;
+  CAR.seat.set(PX,groundH(PX,PZ)+1.6,PZ+1.6);
+  CAR.doorPos.set(PX-2.4,groundH(PX,PZ),PZ+1.0);
+  /* solid body: a line of circles down the length */
+  for(let i=-2;i<=2;i++) addSolid(PX+i*1.9,PZ+ (i*0.11),1.5,'car');
+  CAR.len=9;
+  const bb=new T.Box3().setFromObject(holder);
+  const sz2=new T.Vector3();bb.getSize(sz2);
+  CAR.h=sz2.y;
+  CAR.longAxis=(sz2.x>sz2.z)?'x':'z';
+})();
+
+
 const GROUND=[];                        /* {x,z,y,defId,mesh,idx} */
 const stoneMat=new T.MeshStandardMaterial({color:0x9a968c,roughness:0.8,metalness:0.02,flatShading:true});
 (function(){
@@ -3570,6 +3703,19 @@ function renderCraft(){
   craftListEl.appendChild(sl);
 }
 
+function carToggle(){
+  if(!CAR.root) return false;
+  if(CAR.inside){ CAR.inside=false; player3.root.visible=true; toast('You step out of the housecar'); return true; }
+  const d=Math.hypot(player.x-CAR.doorPos.x,player.z-CAR.doorPos.z);
+  if(d<4.5){
+    CAR.inside=true;
+    player3.root.visible=false;
+    toast('Inside the housecar · E to step out · L lights · C craft · sleep on the bed');
+    return true;
+  }
+  return false;
+}
+
 /* ==========================================================
    12b. SETTINGS, QUALITY AND ON-SCREEN CONTROLS
    ========================================================== */
@@ -3868,6 +4014,16 @@ function update(dt){
   }
   const cgh=groundH(camera.position.x,camera.position.z)+0.45;
   if(camera.position.y<cgh)camera.position.y=cgh;
+  if(CAR.inside){
+    const cp=CAR.root.position;
+    const a=CAR.root.rotation.y;
+    let dx,dz;
+    if(CAR.longAxis==='x'){ dx=Math.cos(a); dz=-Math.sin(a); } else { dx=Math.sin(a); dz=Math.cos(a); }
+    const L=CAR.len*0.34;
+    camera.position.set(cp.x-dx*L, cp.y+CAR.h*0.58, cp.z-dz*L);
+    camera.lookAt(cp.x+dx*L, cp.y+CAR.h*0.42, cp.z+dz*L);
+    return;
+  }
   camera.lookAt(camTarget);
 
   /* --- world follow --- */
@@ -3983,7 +4139,7 @@ window.__KCC={player,camera,scene,renderer,player3,trees:trees,
   get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},
   fillGrass:function(){updateGrass(player.x,player.z,true);},
   get herbs(){return {placed:HERBS.length,shown:herbMesh.count,flowers:flowerMesh.count,first:HERBS[0]};},
-  VIT:VIT,useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
+  VIT:VIT,CAR:CAR,carToggle:function(){return carToggle();},useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
   get grass(){let n=0,t=0;grassChunks.forEach(m=>{n++;t+=m.count;});return {tiles:n,tufts:t,queue:grassQueue.length};},CULL_UNI:CULL_UNI,
   get lodObjs(){return LOD_OBJS.length;},lodQuery:lodQuery,lodGrid:lodGrid,updateLOD:updateLOD,
   get measure(){return measure;},
