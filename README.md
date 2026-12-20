@@ -39,6 +39,8 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **Aim to interact** — a crosshair sits at the centre of the screen. Aim at the **cab end** of the housecar and a **DRIVE** button appears; aim at the **rear** and **GO INSIDE** appears. Press the button to act.
 
+**The player model** — the supplied `human_coat.glb` is parsed with its skeleton and animation: 23 bones, skin weights and a 23-channel clip sampled every frame. It replaces the procedural body and is scaled to 1.5 m.
+
 **The housecar** — the supplied glTF model (132 parts, 31 materials, 98,580 vertices) is parsed and merged into 31 draw calls, parked on the shoulder of the road at the spawn, parallel to the highway. It is solid, and **E** at the door takes you inside; **E** again steps out. The interior is a camera view inside the body; **L** toggles the lights.
 
 **Health and stamina** — bars in the HUD with a day clock. Stamina above 50 slowly restores health. After **8 game hours awake** the player starts to tire: **−10 % stamina and −5 % health per 12 game hours**, continuously, until sleep. One real second is one game minute, so 8 game hours is about 8 real minutes. Sleeping in a crafted bed restores both and resets the timer.

@@ -2468,6 +2468,29 @@ const player3=buildCharacter();
 player3.root.scale.setScalar(PLAYER_H/1.73);
 scene.add(player3.root);
 
+/* the real character model */
+const HUMAN={group:null,clip:null,t:0,ok:false};
+(function(){
+  const b64=window.__HUMAN_B64;
+  if(!b64) return;
+  try{
+    const parsed=parseSkinnedGLB(b64);
+    const g=parsed.group;
+    const bb=new T.Box3().setFromObject(g);
+    const sz=new T.Vector3();bb.getSize(sz);
+    const k=PLAYER_H/Math.max(sz.y,0.001);
+    g.scale.setScalar(k);
+    bb.setFromObject(g);
+    g.position.y=-bb.min.y;
+    g.rotation.y=Math.PI;
+    player3.root.traverse(function(o){ if(o.isMesh) o.visible=false; });
+    player3.root.add(g);
+    g.traverse(function(o){ if(o.isMesh||o.isSkinnedMesh){ o.frustumCulled=false; o.visible=true; } });
+    HUMAN.group=g;HUMAN.clip=parsed.clip;HUMAN.ok=true;
+    if(parsed.clip) sampleClip(parsed.clip,0);
+  }catch(err){ console.warn('human model failed',err); }
+})();
+
 /* two villagers, each with articulated hands */
 const npcs=[];
 (function(){
@@ -2932,6 +2955,155 @@ const crates=[];
   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
   scene.add(mesh);
 })();
+
+/* ==========================================================
+   SKINNED CHARACTER (glTF with joints + animation)
+   ========================================================== */
+function parseSkinnedGLB(b64){
+  const bin=atob(b64);
+  const u8=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+  const dv=new DataView(u8.buffer);
+  const jl=dv.getUint32(12,true);
+  const json=JSON.parse(new TextDecoder().decode(u8.subarray(20,20+jl)));
+  const binStart=20+jl+8;
+  function acc(i){
+    const a=json.accessors[i], bv=json.bufferViews[a.bufferView];
+    const off=(bv.byteOffset||0)+(a.byteOffset||0);
+    const comps={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[a.type];
+    const out=new Float32Array(a.count*comps);
+    const ct=a.componentType;
+    for(let k=0;k<out.length;k++){
+      if(ct===5126) out[k]=dv.getFloat32(binStart+off+k*4,true);
+      else if(ct===5123) out[k]=dv.getUint16(binStart+off+k*2,true);
+      else if(ct===5125) out[k]=dv.getUint32(binStart+off+k*4,true);
+      else out[k]=u8[binStart+off+k];
+    }
+    return out;
+  }
+  const boneOf=new Map();
+  function boneFor(ni){
+    if(boneOf.has(ni)) return boneOf.get(ni);
+    const n=json.nodes[ni];
+    const b=new T.Bone();
+    b.name=n.name||('b'+ni);
+    if(n.translation) b.position.fromArray(n.translation);
+    if(n.rotation) b.quaternion.fromArray(n.rotation);
+    if(n.scale) b.scale.fromArray(n.scale);
+    boneOf.set(ni,b);
+    (n.children||[]).forEach(function(c){ b.add(boneFor(c)); });
+    return b;
+  }
+  const group=new T.Group();
+  const meshes=[];
+  json.nodes.forEach(function(n,ni){
+    if(n.mesh===undefined) return;
+    const mesh=json.meshes[n.mesh];
+    if(n.skin===undefined){
+      /* plain static node: merge into one mesh */
+      mesh.primitives.forEach(function(prim){
+        const g=new T.BufferGeometry();
+        const P=acc(prim.attributes.POSITION);
+        g.setAttribute('position',new T.Float32BufferAttribute(P,3));
+        if(prim.attributes.NORMAL!==undefined) g.setAttribute('normal',new T.Float32BufferAttribute(acc(prim.attributes.NORMAL),3));
+        if(prim.indices!==undefined) g.setIndex(Array.from(acc(prim.indices)));
+        g.computeVertexNormals();
+        const md=json.materials[prim.material]||{};
+        const pbr=md.pbrMetallicRoughness||{};
+        const c=pbr.baseColorFactor||[0.8,0.8,0.8,1];
+        const m=new T.Mesh(g,new T.MeshStandardMaterial({
+          color:new T.Color(c[0],c[1],c[2]),
+          metalness:(pbr.metallicFactor===undefined?0.1:pbr.metallicFactor),
+          roughness:(pbr.roughnessFactor===undefined?0.7:pbr.roughnessFactor)
+        }));
+        m.castShadow=true;m.receiveShadow=true;
+        group.add(m);meshes.push(m);
+      });
+      return;
+    }
+    const skin=json.skins[n.skin];
+    const joints=skin.joints.map(boneFor);
+    const rootBone=boneFor(skin.joints[0]);
+    /* attach the bone tree once */
+    if(!rootBone.parent&&!group.children.includes(rootBone)) group.add(rootBone);
+    const ibm=acc(skin.inverseBindMatrices);
+    const inv=[];
+    for(let k=0;k<ibm.length/16;k++){
+      const m=new T.Matrix4();
+      m.fromArray(Array.prototype.slice.call(ibm,k*16,k*16+16));
+      inv.push(m);
+    }
+    const skeleton=new T.Skeleton(joints,inv);
+    mesh.primitives.forEach(function(prim){
+      const g=new T.BufferGeometry();
+      const P=acc(prim.attributes.POSITION);
+      g.setAttribute('position',new T.Float32BufferAttribute(P,3));
+      if(prim.attributes.NORMAL!==undefined) g.setAttribute('normal',new T.Float32BufferAttribute(acc(prim.attributes.NORMAL),3));
+      const J=acc(prim.attributes.JOINTS_0);
+      const W=acc(prim.attributes.WEIGHTS_0);
+      g.setAttribute('skinIndex',new T.Uint16BufferAttribute(Array.from(J),4));
+      g.setAttribute('skinWeight',new T.Float32BufferAttribute(Array.from(W),4));
+      if(prim.indices!==undefined) g.setIndex(Array.from(acc(prim.indices)));
+      const md=json.materials[prim.material]||{};
+      const pbr=md.pbrMetallicRoughness||{};
+      const c=pbr.baseColorFactor||[0.8,0.8,0.8,1];
+      const mat=new T.MeshStandardMaterial({
+        color:new T.Color(c[0],c[1],c[2]),
+        metalness:(pbr.metallicFactor===undefined?0.05:pbr.metallicFactor),
+        roughness:(pbr.roughnessFactor===undefined?0.72:pbr.roughnessFactor)
+      });
+      const sm=new T.SkinnedMesh(g,mat);
+      sm.castShadow=true;sm.receiveShadow=true;
+      sm.bind(skeleton);
+      group.add(sm);meshes.push(sm);
+    });
+  });
+  /* animation clip */
+  let clip=null;
+  if(json.animations&&json.animations.length){
+    const an=json.animations[0];
+    clip={channels:[],duration:0};
+    an.channels.forEach(function(ch){
+      const sp=an.samplers[ch.sampler];
+      const times=acc(sp.input), vals=acc(sp.output);
+      const bone=boneFor(ch.target.node);
+      clip.channels.push({bone:bone,path:ch.target.path,times:times,vals:vals,
+                          comps:ch.target.path==='rotation'?4:3});
+      clip.duration=Math.max(clip.duration,times[times.length-1]);
+    });
+  }
+  return {group:group,clip:clip,meshes:meshes};
+}
+
+function sampleClip(clip,t){
+  if(!clip) return;
+  const tt=clip.duration? (t%clip.duration) : 0;
+  for(let i=0;i<clip.channels.length;i++){
+    const c=clip.channels[i];
+    const T2=c.times;
+    let k=0;
+    while(k<T2.length-1&&T2[k+1]<tt) k++;
+    const t0=T2[k], t1=T2[Math.min(k+1,T2.length-1)];
+    const f=(t1>t0)?(tt-t0)/(t1-t0):0;
+    const n=c.comps;
+    const a=k*n, b2=Math.min(k+1,T2.length-1)*n;
+    if(c.path==='rotation'){
+      const q1=new T.Quaternion(c.vals[a],c.vals[a+1],c.vals[a+2],c.vals[a+3]);
+      const q2=new T.Quaternion(c.vals[b2],c.vals[b2+1],c.vals[b2+2],c.vals[b2+3]);
+      c.bone.quaternion.copy(q1.slerp(q2,f));
+    }else if(c.path==='translation'){
+      c.bone.position.set(
+        c.vals[a]+(c.vals[b2]-c.vals[a])*f,
+        c.vals[a+1]+(c.vals[b2+1]-c.vals[a+1])*f,
+        c.vals[a+2]+(c.vals[b2+2]-c.vals[a+2])*f);
+    }else if(c.path==='scale'){
+      c.bone.scale.set(
+        c.vals[a]+(c.vals[b2]-c.vals[a])*f,
+        c.vals[a+1]+(c.vals[b2+1]-c.vals[a+1])*f,
+        c.vals[a+2]+(c.vals[b2+2]-c.vals[a+2])*f);
+    }
+  }
+}
 
 /* ==========================================================
    THE HOUSECAR  (glTF binary, parsed and merged at load)
@@ -4167,7 +4339,11 @@ function update(dt){
     updateLOD(player.x,player.z);
     updateThrow(dt); updateCarAim(dt); updateDust(dt);
     updateVitals(dt);
-    if(vitT>0.12){vitT=0;renderVitals();
+    if(HUMAN.ok&&HUMAN.clip){
+    HUMAN.t+=dt*(0.6+player.speed*0.55);
+    sampleClip(HUMAN.clip,HUMAN.t);
+  }
+  if(vitT>0.12){vitT=0;renderVitals();
     const du=document.getElementById('driveUI');
     if(du)du.style.display=DRIVE.on?'flex':'none';
   }
@@ -4312,7 +4488,7 @@ window.__KCC={player,camera,scene,renderer,player3,trees:trees,
   get LOD_STATS(){return LOD_STATS;},get nearCount(){return nearNow.size;},
   fillGrass:function(){updateGrass(player.x,player.z,true);},
   get herbs(){return {placed:HERBS.length,shown:herbMesh.count,flowers:flowerMesh.count,first:HERBS[0]};},
-  VIT:VIT,CAR:CAR,DRIVE:DRIVE,enterCar:enterCar,VIEW:VIEW,cycleView:cycleView,cycleDriveMode:cycleDriveMode,carAction:carAction,carAim:function(){return carAim;},carToggle:function(){return carToggle();},useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
+  VIT:VIT,CAR:CAR,DRIVE:DRIVE,HUMAN:HUMAN,enterCar:enterCar,VIEW:VIEW,cycleView:cycleView,cycleDriveMode:cycleDriveMode,carAction:carAction,carAim:function(){return carAim;},carToggle:function(){return carToggle();},useItem:useItem,tryPickup:tryPickup,GROUND:GROUND,advance:function(h){VIT.awake+=h;VIT.clock+=h;updateVitals(h*60);},startSleep:startSleep,craft:craft,invCount:invCount,
   get grass(){let n=0,t=0;grassChunks.forEach(m=>{n++;t+=m.count;});return {tiles:n,tufts:t,queue:grassQueue.length};},CULL_UNI:CULL_UNI,
   get lodObjs(){return LOD_OBJS.length;},lodQuery:lodQuery,lodGrid:lodGrid,updateLOD:updateLOD,
   get measure(){return measure;},
