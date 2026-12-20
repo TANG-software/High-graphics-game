@@ -2582,6 +2582,10 @@ function endPointer(e){if(pointerLook&&pointerLook.id===e.pointerId)pointerLook=
 canvas.addEventListener('pointerup',endPointer);
 canvas.addEventListener('pointercancel',endPointer);
 
+document.addEventListener('pointerdown',function once(){
+  document.removeEventListener('pointerdown',once);
+  try{ if(screen.orientation&&screen.orientation.lock) screen.orientation.lock('landscape').catch(function(){}); }catch(e){}
+},{once:true});
 window.addEventListener('resize',()=>{
   camera.aspect=window.innerWidth/window.innerHeight;
   camera.updateProjectionMatrix();
@@ -3615,7 +3619,7 @@ function eatItem(it){
 }
 
 function startSleep(){
-  if(invCount('IT_BED_15')<1){ toast('You need a bed to sleep'); return; }
+  if(!CAR.inside){ toast('You can only sleep on the bed in the housecar'); return; }
   VIT.sleeping=true;
   toggleCraft(false);
   toast('Sleeping…');
@@ -3698,17 +3702,28 @@ function renderCraft(){
   const sl=document.createElement('button');
   sl.className='sleepBtn';
   sl.textContent='Sleep in bed';
-  sl.disabled=invCount('IT_BED_15')<1;
+  sl.disabled=!CAR.inside;
+  sl.textContent=CAR.inside?'Sleep on the car bed':'Sleep (go inside the housecar)';
   sl.addEventListener('click',startSleep);
   craftListEl.appendChild(sl);
 }
 
+const DRIVE={on:false,speed:0,heading:0};
 function carToggle(){
   if(!CAR.root) return false;
-  if(CAR.inside){ CAR.inside=false; player3.root.visible=true; toast('You step out of the housecar'); return true; }
+  if(CAR.inside){
+    CAR.inside=false; DRIVE.on=false; DRIVE.speed=0;
+    player3.root.visible=true;
+    const cp=CAR.root.position, a=CAR.root.rotation.y;
+    player.x=cp.x+Math.sin(a+1.57)*3.2; player.z=cp.z+Math.cos(a+1.57)*3.2;
+    player.y=groundH(player.x,player.z);
+    toast('You step out of the housecar');
+    return true;
+  }
   const d=Math.hypot(player.x-CAR.doorPos.x,player.z-CAR.doorPos.z);
   if(d<4.5){
     CAR.inside=true;
+    DRIVE.on=true; DRIVE.heading=CAR.root.rotation.y; DRIVE.speed=0;
     player3.root.visible=false;
     toast('Inside the housecar · E to step out · L lights · C craft · sleep on the bed');
     return true;
@@ -4015,6 +4030,38 @@ function update(dt){
   const cgh=groundH(camera.position.x,camera.position.z)+0.45;
   if(camera.position.y<cgh)camera.position.y=cgh;
   if(CAR.inside){
+    const cp=CAR.root.position;
+    /* --- driving --- */
+    let th=0, st=0;
+    if(keys['w']||keys['arrowup']) th+=1;
+    if(keys['s']||keys['arrowdown']) th-=1;
+    if(keys['a']||keys['arrowleft']) st+=1;
+    if(keys['d']||keys['arrowright']) st-=1;
+    if(touchStick.active){ th-=touchStick.dy; st-=touchStick.dx; }
+    th=clamp(th,-1,1); st=clamp(st,-1,1);
+    if(DRIVE.on){
+      DRIVE.speed+=th*11*dt;
+      DRIVE.speed*=Math.max(0,1-1.4*dt);
+      DRIVE.speed=clamp(DRIVE.speed,-6,19);
+      if(Math.abs(DRIVE.speed)>0.15){
+        DRIVE.heading+=st*1.15*dt*clamp(Math.abs(DRIVE.speed)/6,0.25,1)*Math.sign(DRIVE.speed);
+      }
+      const fw=new T.Vector3(Math.sin(DRIVE.heading),0,Math.cos(DRIVE.heading));
+      cp.x+=fw.x*DRIVE.speed*dt;
+      cp.z+=fw.z*DRIVE.speed*dt;
+      cp.x=clamp(cp.x,20,WORLD-20); cp.z=clamp(cp.z,20,WORLD-20);
+      cp.y=groundH(cp.x,cp.z);
+      CAR.root.rotation.y=DRIVE.heading;
+      player.x=cp.x; player.z=cp.z; player.y=cp.y;
+    }
+    if(Math.abs(DRIVE.speed)>0.4) toast;
+    /* chase camera */
+    const fw2=new T.Vector3(Math.sin(CAR.root.rotation.y),0,Math.cos(CAR.root.rotation.y));
+    camera.position.set(cp.x-fw2.x*11, cp.y+5.2, cp.z-fw2.z*11);
+    camera.lookAt(cp.x+fw2.x*4, cp.y+1.8, cp.z+fw2.z*4);
+    return;
+  }
+  if(false){
     const cp=CAR.root.position;
     const a=CAR.root.rotation.y;
     let dx,dz;

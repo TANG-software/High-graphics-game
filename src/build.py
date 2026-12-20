@@ -133,15 +133,37 @@ HEAD = """<!doctype html>
     .row{font-size:12px;padding:6px 0}
     .seg button{font-size:10.5px;padding:6px 8px;min-width:34px}
     #stick{width:112px;height:112px;left:14px;bottom:18px}
-    .tbtn{width:54px;height:54px;font-size:10.5px}
+    .tbtn{width:50px;height:50px;font-size:10px}
   }
   @media (max-height:460px){
     #stick{width:96px;height:96px}
     .tbtn{width:48px;height:48px;font-size:10px}
   }
+  /* landscape first */
+  #rotate{position:fixed;inset:0;display:none;z-index:40;background:#10160d;
+    align-items:center;justify-content:center;flex-direction:column;gap:14px;color:#e8d99f;
+    font-size:15px;letter-spacing:.08em;text-align:center}
+  #rotate b{font-size:38px;line-height:1}
+  @media (orientation:portrait) and (max-width:900px){ #rotate{display:flex} }
+  @media (orientation:landscape){
+    #title{max-width:34vw;padding:9px 12px}
+    #title h1{font-size:14px}
+    #vitals{top:96px;left:10px;width:176px;padding:6px 8px}
+    #minimap{width:112px;height:112px}
+    #minimapCard{top:10px;right:10px;padding:6px}
+    #setBtn{top:172px;right:10px;width:34px;height:34px}
+    #craftBtn{top:210px;right:10px;width:34px;height:34px}
+    #hint{display:none}
+    #tbtns{right:10px;bottom:10px;grid-template-columns:repeat(3,50px);gap:7px}
+    .tbtn{width:54px;height:54px;font-size:10.5px}
+    #stick{width:112px;height:112px;left:12px;bottom:10px}
+    #title{max-width:38vw}
+    #title h1{font-size:13px}
+  }
 </style>
 </head>
 <body>
+<div id="rotate"><b>&#128241;</b><span>Rotate your phone to landscape</span></div>
 <canvas id="scene"></canvas>
 <canvas id="bigmap"></canvas>
 
