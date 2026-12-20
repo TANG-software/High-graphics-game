@@ -49,8 +49,8 @@ HEAD = """<!doctype html>
   #vitals{position:fixed;top:12px;left:12px;padding:0;width:190px;z-index:11;background:none;border:none;box-shadow:none;
     backdrop-filter:none;-webkit-backdrop-filter:none}
   #vitals .vrow span,#vitals .vrow b,#clockTxt{color:#f4f8e6;text-shadow:0 1px 4px rgba(0,0,0,.9)}
-  #hotbar{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:5px;z-index:9}
-  .hslot{width:46px;height:46px;border-radius:7px;border:2px solid rgba(255,255,255,.28);
+  #hotbar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:3px;z-index:9}
+  .hslot{width:24px;height:30px;border-radius:5px;border:1.5px solid rgba(255,255,255,.28);
     background:rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;
     position:relative;cursor:pointer;overflow:hidden}
   .hslot.sel{border-color:#ffe08a;box-shadow:0 0 10px rgba(255,224,138,.55)}
@@ -188,9 +188,12 @@ HEAD = """<!doctype html>
   #dMode{background:rgba(30,80,40,.6);border-color:#9fe0a8;color:#d8ffdd}
   #dExit{background:rgba(90,30,30,.6);border-color:#e8a0a0;color:#ffd8d8}
   @media (orientation:portrait){ #cross{display:none} }
-  .vbtn{position:fixed;left:50%;top:6px;transform:translateX(-50%);width:58px;height:38px;border-radius:10px;
-    background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.42);color:#f6f0d6;font-size:12px;
-    font-weight:700;font-family:inherit;letter-spacing:.08em;cursor:pointer;z-index:12;text-shadow:0 1px 4px #000}
+  .vbtn{position:fixed;left:10px;top:8px;width:42px;height:28px;border-radius:7px;background:none;border:1.5px solid rgba(255,255,255,.5);
+    color:#f6f0d6;font-size:11px;font-weight:700;font-family:inherit;letter-spacing:.06em;cursor:pointer;
+    z-index:12;text-shadow:0 1px 4px #000;padding:0}
+  #setBtn{position:fixed;right:10px;top:8px;width:34px;height:28px;border-radius:7px;background:none;
+    border:1.5px solid rgba(255,255,255,.5);color:#f6f0d6;font-size:13px;line-height:1;cursor:pointer;
+    z-index:12;padding:0;text-shadow:0 1px 4px #000}
   #tbtns{display:grid;grid-template-columns:repeat(3,58px);gap:9px;position:fixed;right:12px;bottom:14px;z-index:11}
   #tbtns button{height:52px;border-radius:12px;background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.35);
     color:#f4eed6;font-size:11px;font-weight:700;font-family:inherit;letter-spacing:.06em;cursor:pointer;
@@ -220,6 +223,7 @@ HEAD = """<!doctype html>
 
 
 <button id="viewBtn" class="vbtn" title="View">3P</button>
+<button id="setBtn" title="Settings">&#9881;</button>
 
 <div id="tbtns">
   <button id="tUse">USE</button>

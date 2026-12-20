@@ -3668,13 +3668,18 @@ function renderInv(){
 /* pick up what you are standing next to */
 let pickupCool=0;
 function tryPickup(){
+  let ix=player.x, iz=player.z;
+  if(VIEW.mode===0){
+    const fw=new T.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));
+    ix=player.x+fw.x*2.0; iz=player.z+fw.z*2.0;
+  }
   if(pickupCool>0)return;
   pickupCool=0.45;
   /* anything lying on the ground comes first */
   let gi=-1,gd=NEAR_M;
   for(let i=0;i<GROUND.length;i++){
     const o=GROUND[i];
-    const d=Math.hypot(o.x-player.x,o.z-player.z);
+    const d=Math.hypot(o.x-ix,o.z-iz);
     if(d<gd){gd=d;gi=i;}
   }
   if(gi>=0){
@@ -3687,12 +3692,12 @@ function tryPickup(){
     }else toast('No room in the inventory');
     return;
   }
-  const near=nearestSolid(player.x,player.z,NEAR_M);
+  const near=nearestSolid(ix,iz,NEAR_M);
   /* plants first: pick fibre and berries from the herbs */
   let bestHerb=null,bh=9;
   for(let i=0;i<HERBS.length;i++){
     const h=HERBS[i];
-    const d=Math.hypot(h.x-player.x,h.z-player.z);
+    const d=Math.hypot(h.x-ix,h.z-iz);
     if(d<bh){bh=d;bestHerb=h;}
   }
   /* a solid you are touching always wins over a plant underfoot */
@@ -4452,12 +4457,14 @@ function update(dt){
     return;
   }
   if(!CAR.inside&&VIEW.mode===0){
+    player3.root.visible=false;
     const eye=new T.Vector3(player.x,player.y+1.42,player.z);
     const fw=new T.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));
     camera.position.copy(eye);
     camera.lookAt(eye.x+fw.x*10, eye.y-0.05+Math.sin(-camPitch)*10, eye.z+fw.z*10);
     return;
   }
+  if(!CAR.inside&&!player3.root.visible) player3.root.visible=true;
   if(VIEW.mode===2){
     camera.position.set(camTarget.x+Math.sin(camYaw)*11,camTarget.y+7.5,camTarget.z+Math.cos(camYaw)*11);
   }

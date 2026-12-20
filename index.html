@@ -44,8 +44,8 @@
   #vitals{position:fixed;top:12px;left:12px;padding:0;width:190px;z-index:11;background:none;border:none;box-shadow:none;
     backdrop-filter:none;-webkit-backdrop-filter:none}
   #vitals .vrow span,#vitals .vrow b,#clockTxt{color:#f4f8e6;text-shadow:0 1px 4px rgba(0,0,0,.9)}
-  #hotbar{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:5px;z-index:9}
-  .hslot{width:46px;height:46px;border-radius:7px;border:2px solid rgba(255,255,255,.28);
+  #hotbar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:3px;z-index:9}
+  .hslot{width:24px;height:30px;border-radius:5px;border:1.5px solid rgba(255,255,255,.28);
     background:rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;
     position:relative;cursor:pointer;overflow:hidden}
   .hslot.sel{border-color:#ffe08a;box-shadow:0 0 10px rgba(255,224,138,.55)}
@@ -183,9 +183,12 @@
   #dMode{background:rgba(30,80,40,.6);border-color:#9fe0a8;color:#d8ffdd}
   #dExit{background:rgba(90,30,30,.6);border-color:#e8a0a0;color:#ffd8d8}
   @media (orientation:portrait){ #cross{display:none} }
-  .vbtn{position:fixed;left:50%;top:6px;transform:translateX(-50%);width:58px;height:38px;border-radius:10px;
-    background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.42);color:#f6f0d6;font-size:12px;
-    font-weight:700;font-family:inherit;letter-spacing:.08em;cursor:pointer;z-index:12;text-shadow:0 1px 4px #000}
+  .vbtn{position:fixed;left:10px;top:8px;width:42px;height:28px;border-radius:7px;background:none;border:1.5px solid rgba(255,255,255,.5);
+    color:#f6f0d6;font-size:11px;font-weight:700;font-family:inherit;letter-spacing:.06em;cursor:pointer;
+    z-index:12;text-shadow:0 1px 4px #000;padding:0}
+  #setBtn{position:fixed;right:10px;top:8px;width:34px;height:28px;border-radius:7px;background:none;
+    border:1.5px solid rgba(255,255,255,.5);color:#f6f0d6;font-size:13px;line-height:1;cursor:pointer;
+    z-index:12;padding:0;text-shadow:0 1px 4px #000}
   #tbtns{display:grid;grid-template-columns:repeat(3,58px);gap:9px;position:fixed;right:12px;bottom:14px;z-index:11}
   #tbtns button{height:52px;border-radius:12px;background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.35);
     color:#f4eed6;font-size:11px;font-weight:700;font-family:inherit;letter-spacing:.06em;cursor:pointer;
@@ -215,6 +218,7 @@
 
 
 <button id="viewBtn" class="vbtn" title="View">3P</button>
+<button id="setBtn" title="Settings">&#9881;</button>
 
 <div id="tbtns">
   <button id="tUse">USE</button>
@@ -62083,13 +62087,18 @@ function renderInv(){
 /* pick up what you are standing next to */
 let pickupCool=0;
 function tryPickup(){
+  let ix=player.x, iz=player.z;
+  if(VIEW.mode===0){
+    const fw=new T.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));
+    ix=player.x+fw.x*2.0; iz=player.z+fw.z*2.0;
+  }
   if(pickupCool>0)return;
   pickupCool=0.45;
   /* anything lying on the ground comes first */
   let gi=-1,gd=NEAR_M;
   for(let i=0;i<GROUND.length;i++){
     const o=GROUND[i];
-    const d=Math.hypot(o.x-player.x,o.z-player.z);
+    const d=Math.hypot(o.x-ix,o.z-iz);
     if(d<gd){gd=d;gi=i;}
   }
   if(gi>=0){
@@ -62102,12 +62111,12 @@ function tryPickup(){
     }else toast('No room in the inventory');
     return;
   }
-  const near=nearestSolid(player.x,player.z,NEAR_M);
+  const near=nearestSolid(ix,iz,NEAR_M);
   /* plants first: pick fibre and berries from the herbs */
   let bestHerb=null,bh=9;
   for(let i=0;i<HERBS.length;i++){
     const h=HERBS[i];
-    const d=Math.hypot(h.x-player.x,h.z-player.z);
+    const d=Math.hypot(h.x-ix,h.z-iz);
     if(d<bh){bh=d;bestHerb=h;}
   }
   /* a solid you are touching always wins over a plant underfoot */
@@ -62867,12 +62876,14 @@ function update(dt){
     return;
   }
   if(!CAR.inside&&VIEW.mode===0){
+    player3.root.visible=false;
     const eye=new T.Vector3(player.x,player.y+1.42,player.z);
     const fw=new T.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));
     camera.position.copy(eye);
     camera.lookAt(eye.x+fw.x*10, eye.y-0.05+Math.sin(-camPitch)*10, eye.z+fw.z*10);
     return;
   }
+  if(!CAR.inside&&!player3.root.visible) player3.root.visible=true;
   if(VIEW.mode===2){
     camera.position.set(camTarget.x+Math.sin(camYaw)*11,camTarget.y+7.5,camTarget.z+Math.cos(camYaw)*11);
   }
