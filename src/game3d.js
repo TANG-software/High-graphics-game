@@ -4404,13 +4404,29 @@ function update(dt){
     if(CAR.enterT<1) return;
   }
   if(CAR.inside&&CAR.mode==='inside'){
-    const cp=CAR.root.position;
-    const a=CAR.root.rotation.y;
-    let dx,dz;
-    if(CAR.longAxis==='x'){ dx=Math.cos(a); dz=-Math.sin(a); } else { dx=Math.sin(a); dz=Math.cos(a); }
-    const L=CAR.len*0.30;
-    camera.position.set(cp.x-dx*L, cp.y+CAR.h*0.62, cp.z-dz*L);
-    camera.lookAt(cp.x+dx*L, cp.y+CAR.h*0.45, cp.z+dz*L);
+    /* free-look first person inside the living area, like stepping into a GTA interior */
+    const cp=CAR.root.position, a=CAR.root.rotation.y;
+    const fwd=new T.Vector3(Math.sin(a),0,Math.cos(a));
+    const rgt=new T.Vector3(Math.cos(a),0,-Math.sin(a));
+    if(CAR.ipos===undefined){CAR.ipos=-2.4;CAR.iside=0;}
+    let mv=0,ms=0;
+    if(touchStick.active){ mv=-touchStick.dy; ms=touchStick.dx; }
+    if(keys['w']||keys['arrowup'])mv+=1;
+    if(keys['s']||keys['arrowdown'])mv-=1;
+    if(keys['a']||keys['arrowleft'])ms-=1;
+    if(keys['d']||keys['arrowright'])ms+=1;
+    CAR.ipos=clamp(CAR.ipos+mv*dt*1.7,-3.6,3.2);
+    CAR.iside=clamp(CAR.iside+ms*dt*1.1,-0.9,0.9);
+    const eye=new T.Vector3(
+      cp.x+fwd.x*CAR.ipos+rgt.x*CAR.iside,
+      cp.y+1.42,
+      cp.z+fwd.z*CAR.ipos+rgt.z*CAR.iside);
+    camera.position.copy(eye);
+    const look=new T.Vector3(
+      eye.x-Math.sin(camYaw)*Math.cos(camPitch)*10,
+      eye.y+Math.sin(camPitch)*10,
+      eye.z-Math.cos(camYaw)*Math.cos(camPitch)*10);
+    camera.lookAt(look);
     return;
   }
   if(CAR.inside){
