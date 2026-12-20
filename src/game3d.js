@@ -2565,6 +2565,16 @@ let camYaw=-0.99, camPitch=0.20, camDist=3.6, camDistTarget=3.6, snapCam=true;
 const camPos=new T.Vector3();
 const camTarget=new T.Vector3();
 const VIEW={mode:1,names:['FIRST PERSON','THIRD PERSON','FAR VIEW']};
+function syncDriveUI(){
+  const du=document.getElementById('driveUI');
+  if(du)du.style.display=DRIVE.on?'flex':'none';
+  const tb=document.getElementById('tbtns');
+  if(tb)tb.style.display=DRIVE.on?'none':'grid';
+  const hb=document.getElementById('hotbar');
+  if(hb)hb.style.display=DRIVE.on?'none':'flex';
+  const ck=document.getElementById('cockpit');
+  if(ck)ck.style.display=(DRIVE.on&&VIEW.mode===0)?'block':'none';
+}
 function cycleView(){
   VIEW.mode=(VIEW.mode+1)%3;
   const c=document.getElementById('cross');
@@ -2572,6 +2582,7 @@ function cycleView(){
   const b=document.getElementById('viewBtn');
   if(b)b.textContent=VIEW.mode===0?'1P':(VIEW.mode===1?'3P':'FAR');
   toast(VIEW.names[VIEW.mode]);
+  syncDriveUI();
 }
 camera.position.set(player.x,player.y+2.2,player.z+5);
 
@@ -4011,6 +4022,7 @@ function enterCar(mode){
   DRIVE.snap=true;
   player3.root.visible=false;
   if(carBtnEl)carBtnEl.style.display='none';
+  syncDriveUI();
   const du=document.getElementById('driveUI');
   if(du)du.style.display=(mode==='drive')?'flex':'none';
   const tb2=document.getElementById('tbtns');
@@ -4026,6 +4038,7 @@ function carToggle(){
     const cp=CAR.root.position, a=CAR.root.rotation.y;
     player.x=cp.x+Math.sin(a+1.57)*3.2; player.z=cp.z+Math.cos(a+1.57)*3.2;
     player.y=groundH(player.x,player.z);
+    syncDriveUI();
     const du2=document.getElementById('driveUI');
     if(du2)du2.style.display='none';
     toast('You step out of the housecar');
@@ -4413,8 +4426,8 @@ function update(dt){
     /* chase camera */
     const fw2=new T.Vector3(Math.sin(CAR.root.rotation.y),0,Math.cos(CAR.root.rotation.y));
     if(VIEW.mode===0){
-      camera.position.set(cp.x+fw2.x*2.6, cp.y+1.75, cp.z+fw2.z*2.6);
-      camera.lookAt(cp.x+fw2.x*12, cp.y+1.45, cp.z+fw2.z*12);
+      camera.position.set(cp.x+fw2.x*5.4, cp.y+1.55, cp.z+fw2.z*5.4);
+      camera.lookAt(cp.x+fw2.x*26, cp.y+1.25, cp.z+fw2.z*26);
     }else if(VIEW.mode===2){
       camera.position.set(cp.x-fw2.x*16, cp.y+11, cp.z-fw2.z*16);
       camera.lookAt(cp.x+fw2.x*4, cp.y+1.2, cp.z+fw2.z*4);
@@ -4439,6 +4452,16 @@ function update(dt){
     if(du)du.style.display=DRIVE.on?'flex':'none';
     const tb=document.getElementById('tbtns');
     if(tb)tb.style.display=DRIVE.on?'none':'grid';
+    const hb=document.getElementById('hotbar');
+    if(hb)hb.style.display=DRIVE.on?'none':'flex';
+    const ck=document.getElementById('cockpit');
+    if(ck)ck.style.display=(DRIVE.on&&VIEW.mode===0)?'block':'none';
+    if(DRIVE.on&&VIEW.mode===0){
+      const w=document.getElementById('cWheel');
+      if(w)w.style.transform='rotate('+(-(keys['a']?1:0)*30+(keys['d']?1:0)*30+(DRIVE.steerVis||0)*30)+'deg)';
+      const d=document.getElementById('cDisp');
+      if(d)d.textContent=DRIVE.names[DRIVE.profile]+' · '+Math.round(Math.abs(DRIVE.speed)*3.6)+' KM/H';
+    }
 
   }
     if(mapOpen)drawFullMap();
