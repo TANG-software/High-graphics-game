@@ -211,8 +211,6 @@ HEAD = """<!doctype html>
   <div class="lbl">Forest Map</div>
 </div>
 
-<button id="setBtn" class="card" title="Settings">&#9881;</button>
-<button id="craftBtn" class="card" title="Crafting">&#9874;</button>
 <button id="viewBtn" class="card" title="Change view (V)">3P</button>
 
 <div id="driveUI">

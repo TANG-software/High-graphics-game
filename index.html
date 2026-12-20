@@ -206,8 +206,6 @@
   <div class="lbl">Forest Map</div>
 </div>
 
-<button id="setBtn" class="card" title="Settings">&#9881;</button>
-<button id="craftBtn" class="card" title="Crafting">&#9874;</button>
 <button id="viewBtn" class="card" title="Change view (V)">3P</button>
 
 <div id="driveUI">
@@ -56248,7 +56246,7 @@ player3.root.scale.setScalar(PLAYER_H/1.73);
 scene.add(player3.root);
 
 /* the real character model */
-const HUMAN={group:null,clip:null,t:0,ok:false};
+const HUMAN={group:null,clip:null,t:0,ok:false,animate:false};
 (function(){
   const b64=window.__HUMAN_B64;
   if(!b64) return;
@@ -56262,9 +56260,13 @@ const HUMAN={group:null,clip:null,t:0,ok:false};
     bb.setFromObject(g);
     g.position.y=-bb.min.y;
     g.rotation.y=Math.PI;
-    player3.root.traverse(function(o){ if(o.isMesh) o.visible=false; });
+    g.visible=false;   /* skinned bind is unreliable; keep the built character */
     player3.root.add(g);
-    g.traverse(function(o){ if(o.isMesh||o.isSkinnedMesh){ o.frustumCulled=false; o.visible=true; } });
+    g.updateMatrixWorld(true);
+    g.traverse(function(o){
+      if(o.isSkinnedMesh&&o.skeleton){ o.bind(o.skeleton,new T.Matrix4()); }
+      if(o.isMesh||o.isSkinnedMesh){ o.frustumCulled=false; o.visible=true; }
+    });
     HUMAN.group=g;HUMAN.clip=parsed.clip;HUMAN.ok=true;
     if(parsed.clip) sampleClip(parsed.clip,0);
   }catch(err){ console.warn('human model failed',err); }
@@ -57883,10 +57885,10 @@ settingsEl.addEventListener('click',function(e){
   renderInv();
 applySettings();
 });
-setBtn.addEventListener('click',function(e){e.stopPropagation();toggleSettings();});
+if(setBtn)setBtn.addEventListener('click',function(e){e.stopPropagation();toggleSettings();});
 document.getElementById('setClose').addEventListener('click',function(){toggleSettings(false);});
 document.getElementById('invClose').addEventListener('click',function(){toggleInventory(false);});
-document.getElementById('craftBtn').addEventListener('click',function(){toggleCraft();});
+const cbEl=document.getElementById('craftBtn'); if(cbEl)cbEl.addEventListener('click',function(){toggleCraft();});
 document.getElementById('craftClose').addEventListener('click',function(){toggleCraft(false);});
 document.getElementById('craft2Btn').addEventListener('click',function(){toggleCraft();});
 document.getElementById('viewBtn').addEventListener('click',function(){cycleView();});
@@ -58146,7 +58148,7 @@ function update(dt){
     updateLOD(player.x,player.z);
     updateThrow(dt); updateCarAim(dt); updateDust(dt);
     updateVitals(dt);
-    if(HUMAN.ok&&HUMAN.clip){
+    if(HUMAN.ok&&HUMAN.clip&&HUMAN.animate){
     HUMAN.t+=dt*(0.6+player.speed*0.55);
     sampleClip(HUMAN.clip,HUMAN.t);
   }
