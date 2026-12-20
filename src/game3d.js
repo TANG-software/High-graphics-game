@@ -4410,13 +4410,13 @@ function update(dt){
     const rgt=new T.Vector3(Math.cos(a),0,-Math.sin(a));
     if(CAR.ipos===undefined){CAR.ipos=-2.4;CAR.iside=0;}
     let mv=0,ms=0;
-    if(touchStick.active){ mv=-touchStick.dy; ms=touchStick.dx; }
+    if(touchStick.active){ mv=-touchStick.dy; ms=-touchStick.dx; }
     if(keys['w']||keys['arrowup'])mv+=1;
     if(keys['s']||keys['arrowdown'])mv-=1;
     if(keys['a']||keys['arrowleft'])ms-=1;
     if(keys['d']||keys['arrowright'])ms+=1;
-    CAR.ipos=clamp(CAR.ipos+mv*dt*1.7,-3.6,3.2);
-    CAR.iside=clamp(CAR.iside+ms*dt*1.1,-0.9,0.9);
+    CAR.ipos=clamp(CAR.ipos+mv*dt*1.7,-3.2,2.4);
+    CAR.iside=clamp(CAR.iside+ms*dt*1.1,-0.62,0.62);
     const eye=new T.Vector3(
       cp.x+fwd.x*CAR.ipos+rgt.x*CAR.iside,
       cp.y+1.42,
@@ -4424,7 +4424,7 @@ function update(dt){
     camera.position.copy(eye);
     const look=new T.Vector3(
       eye.x-Math.sin(camYaw)*Math.cos(camPitch)*10,
-      eye.y+Math.sin(camPitch)*10,
+      eye.y+Math.sin(-camPitch)*10,
       eye.z-Math.cos(camYaw)*Math.cos(camPitch)*10);
     camera.lookAt(look);
     return;
@@ -4512,8 +4512,16 @@ function update(dt){
     if(DRIVE.on&&VIEW.mode===0){
       const w=document.getElementById('cWheel');
       if(w)w.style.transform='rotate('+(-(keys['a']?1:0)*30+(keys['d']?1:0)*30+(DRIVE.steerVis||0)*30)+'deg)';
+      const kmh=Math.round(Math.abs(DRIVE.speed)*3.6);
       const d=document.getElementById('cDisp');
-      if(d)d.textContent=DRIVE.names[DRIVE.profile]+' · '+Math.round(Math.abs(DRIVE.speed)*3.6)+' KM/H';
+      if(d)d.textContent=DRIVE.names[DRIVE.profile]+' · '+(DRIVE.speed<-0.3?'R':'D');
+      const sp=document.getElementById('needleSp'), st=document.getElementById('spTxt');
+      if(sp)sp.setAttribute('transform','rotate('+(-120+Math.min(1,kmh/110)*240)+' 50 50)');
+      if(st)st.textContent=kmh;
+      const rp=document.getElementById('needleRp'), rt=document.getElementById('rpTxt');
+      const rpm=Math.round(700+Math.abs(DRIVE.speed)*260);
+      if(rp)rp.setAttribute('transform','rotate('+(-120+Math.min(1,rpm/6000)*240)+' 50 50)');
+      if(rt)rt.textContent=(rpm/1000).toFixed(1);
     }
 
   }

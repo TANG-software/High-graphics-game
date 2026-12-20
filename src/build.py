@@ -181,7 +181,7 @@ HEAD = """<!doctype html>
   #carBtn.dr{background:rgba(30,80,40,.72);border-color:#9fe0a8}
   #carBtn.in{background:rgba(80,60,20,.72);border-color:#e8d99f}
   @media (orientation:portrait){ #cross{display:none} }
-  #driveUI{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:none;gap:10px;z-index:11;align-items:center}
+  #driveUI{position:fixed;left:50%;top:44px;bottom:auto;transform:translateX(-50%);display:none;gap:10px;z-index:11;align-items:center}
   #driveUI button{min-width:66px;height:52px;border-radius:12px;font-size:11px;font-weight:700;letter-spacing:.08em;
     font-family:inherit;color:#eaf0d8;background:rgba(16,22,14,.55);border:1px solid rgba(214,196,140,.45);cursor:pointer}
   #driveUI button:active{background:rgba(200,181,122,.55);color:#15200f}
@@ -201,30 +201,39 @@ HEAD = """<!doctype html>
   #tbtns button:active{background:rgba(200,181,122,.5);color:#15200f}
   #driveUI #dView{min-width:52px;height:52px;border-radius:50%;font-size:11px}
   /* first-person cockpit while driving */
-  #cockpit{position:fixed;inset:0;display:none;z-index:8;pointer-events:none}
+  #cockpit{position:fixed;inset:0;display:none;z-index:8;pointer-events:none;font-family:ui-sans-serif,system-ui,sans-serif}
+  #cockpit .glass{position:absolute;left:0;right:0;top:0;bottom:25%;
+    background:linear-gradient(180deg,rgba(20,32,44,.55) 0%,rgba(30,44,58,.18) 18%,rgba(255,255,255,0) 42%);
+    box-shadow:inset 0 0 90px rgba(10,20,30,.45)}
+  #cockpit .pillar{position:absolute;top:0;bottom:25%;width:6.5%;
+    background:linear-gradient(90deg,#0f1418 0%,#1d242a 55%,#2b343b 100%);
+    border-right:1px solid #39434b}
+  #cockpit .pillar.l{left:0;transform:perspective(700px) rotateY(9deg);transform-origin:left center}
+  #cockpit .pillar.r{right:0;transform:perspective(700px) rotateY(-9deg);transform-origin:right center;
+    background:linear-gradient(270deg,#0f1418 0%,#1d242a 55%,#2b343b 100%);border-left:1px solid #39434b;border-right:none}
+  #cockpit .roof{position:absolute;left:0;right:0;top:0;height:6%;
+    background:linear-gradient(180deg,#0d1114 0%,#1a2126 70%,rgba(26,33,38,0) 100%)}
+  #cockpit .mirror{position:absolute;left:50%;top:7%;transform:translateX(-50%);width:120px;height:26px;
+    border-radius:6px;background:linear-gradient(180deg,#243038,#16202a);border:2px solid #39434b;
+    box-shadow:inset 0 2px 6px rgba(0,0,0,.6)}
   #cockpit .dash{position:absolute;left:0;right:0;bottom:0;height:25%;
-    background:linear-gradient(180deg,#20262b 0%,#151a1e 45%,#0d1114 100%);
-    border-top:2px solid #2e363d;box-shadow:0 -8px 24px rgba(0,0,0,.55)}
-  #cockpit .dash:before{content:'';position:absolute;left:0;right:0;top:-6px;height:6px;
-    background:linear-gradient(180deg,rgba(90,110,125,.5),rgba(20,26,30,0))}
-  #cockpit .pillar{position:absolute;top:0;bottom:25%;width:5.5%;
-    background:linear-gradient(90deg,#161b1f,#232a30)}
-  #cockpit .pillar.l{left:0;transform:skewY(-2.5deg)}
-  #cockpit .pillar.r{right:0;transform:skewY(2.5deg);background:linear-gradient(270deg,#161b1f,#232a30)}
-  #cockpit .roof{position:absolute;left:0;right:0;top:0;height:5%;
-    background:linear-gradient(180deg,#12171b,#1b2227)}
-  #cockpit .wheel{position:absolute;left:50%;bottom:-3%;width:230px;height:230px;margin-left:-115px;
-    transform-origin:50% 50%}
-  #cockpit .disp{position:absolute;left:50%;transform:translateX(-50%);bottom:16.5%;
-    padding:5px 14px;border-radius:6px;background:rgba(10,30,26,.85);border:1px solid #2f6a58;
-    color:#7ef0c0;font-size:12px;letter-spacing:.14em;font-family:ui-monospace,monospace;
-    box-shadow:0 0 12px rgba(60,220,170,.25)}
-  #cockpit .kbtn{position:absolute;bottom:8%;width:26px;height:14px;border-radius:3px;
-    background:#2b343b;border:1px solid #3c474f}
-  #cockpit .kbtn.a{left:calc(50% - 190px)}
-  #cockpit .kbtn.b{left:calc(50% - 158px)}
-  #cockpit .kbtn.c{right:calc(50% - 190px)}
-  #cockpit .kbtn.d{right:calc(50% - 158px)}
+    background:linear-gradient(180deg,#2a3238 0%,#1a2126 22%,#11171b 70%,#0a0e11 100%);
+    border-top:1px solid #46525c;border-radius:26px 26px 0 0;
+    box-shadow:0 -10px 28px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.07)}
+  #cockpit .binnacle{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);
+    width:250px;height:74px;border-radius:40px 40px 10px 10px;
+    background:linear-gradient(180deg,#1b2228,#0c1114);border:1px solid #333e46;
+    box-shadow:inset 0 -6px 14px rgba(0,0,0,.7)}
+  #cockpit .gauge{position:absolute;bottom:5%;width:70px;height:70px}
+  #cockpit .gauge.sp{left:calc(50% - 104px)}
+  #cockpit .gauge.rp{left:calc(50% + 34px)}
+  #cockpit .disp{position:absolute;left:50%;transform:translateX(-50%);bottom:26%;
+    padding:3px 12px;border-radius:4px;background:rgba(8,26,22,.9);border:1px solid #2f6a58;
+    color:#7ef0c0;font-size:11px;letter-spacing:.12em;font-family:ui-monospace,monospace;white-space:nowrap}
+  #cockpit .wheel{position:absolute;left:50%;bottom:-16%;width:250px;height:250px;margin-left:-125px;transform-origin:50% 50%}
+  #cockpit .kbtn{position:absolute;bottom:7%;width:24px;height:12px;border-radius:3px;background:#2b343b;border:1px solid #3c474f}
+  #cockpit .kbtn.a{left:calc(50% - 210px)} #cockpit .kbtn.b{left:calc(50% - 180px)}
+  #cockpit .kbtn.c{right:calc(50% - 210px)} #cockpit .kbtn.d{right:calc(50% - 180px)}
 </style>
 </head>
 <body>
@@ -341,18 +350,33 @@ HEAD = """<!doctype html>
 </div>
 <div id="hotbar"></div>
 <div id="cockpit">
+  <div class="glass"></div>
   <div class="roof"></div>
+  <div class="mirror"></div>
   <div class="pillar l"></div>
   <div class="pillar r"></div>
   <div class="dash"></div>
+  <div class="binnacle"></div>
   <div class="disp" id="cDisp">ECO · 0 KM/H</div>
+  <svg class="gauge sp" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="46" fill="#0b1013" stroke="#39434b" stroke-width="3"/>
+    <circle cx="50" cy="50" r="38" fill="none" stroke="#20303a" stroke-width="1"/>
+    <path d="M50 50 L50 12" stroke="#ff6b4a" stroke-width="3" stroke-linecap="round" id="needleSp"/>
+    <circle cx="50" cy="50" r="5" fill="#39434b"/>
+    <text x="50" y="76" fill="#7ef0c0" font-size="13" text-anchor="middle" font-family="monospace" id="spTxt">0</text>
+  </svg>
+  <svg class="gauge rp" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="46" fill="#0b1013" stroke="#39434b" stroke-width="3"/>
+    <circle cx="50" cy="50" r="38" fill="none" stroke="#20303a" stroke-width="1"/>
+    <path d="M50 50 L50 12" stroke="#5ac8ff" stroke-width="3" stroke-linecap="round" id="needleRp"/>
+    <circle cx="50" cy="50" r="5" fill="#39434b"/>
+    <text x="50" y="76" fill="#9fd8ff" font-size="12" text-anchor="middle" font-family="monospace" id="rpTxt">0</text>
+  </svg>
   <svg class="wheel" id="cWheel" viewBox="0 0 200 200">
-    <circle cx="100" cy="100" r="86" fill="none" stroke="#1b2024" stroke-width="18"/>
-    <circle cx="100" cy="100" r="86" fill="none" stroke="#39424a" stroke-width="3"/>
-    <circle cx="100" cy="100" r="30" fill="#232a30" stroke="#3b444b" stroke-width="3"/>
-    <rect x="92" y="30" width="16" height="52" rx="6" fill="#2b333a"/>
-    <rect x="18" y="94" width="60" height="13" rx="6" fill="#2b333a"/>
-    <rect x="122" y="94" width="60" height="13" rx="6" fill="#2b333a"/>
+    <circle cx="100" cy="100" r="88" fill="none" stroke="#151a1e" stroke-width="20"/>
+    <circle cx="100" cy="100" r="88" fill="none" stroke="#3a444c" stroke-width="2"/>
+    <circle cx="100" cy="100" r="32" fill="#1e252b" stroke="#3b444b" stroke-width="3"/>
+    <path d="M100 68 L100 100 M68 100 L100 100 M132 100 L100 100" stroke="#2b333a" stroke-width="14" stroke-linecap="round"/>
   </svg>
   <div class="kbtn a"></div><div class="kbtn b"></div><div class="kbtn c"></div><div class="kbtn d"></div>
 </div>
