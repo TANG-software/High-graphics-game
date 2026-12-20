@@ -13,6 +13,9 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 | Mouse drag | drag right side | look around |
 | Mouse wheel | + / − | zoom |
 | Tab | MAP | full forest map |
+| Space | — | handbrake (drift) |
+| C | — | camera while driving |
+| M | — | drive mode (ECO / SPORT / EMERGENCY) |
 | Esc | ⚙ | settings |
 | I | INV | inventory (40 slots) |
 | E | USE | pick up |
@@ -45,7 +48,20 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 
 **The player model** — the supplied `human_coat.glb` is loaded with the **official three.js GLTFLoader** (inlined, no CDN), so its skeleton, skin weights and animation play exactly as authored. Scaled to 1.5 m, it replaces the procedural body.
 
-**The housecar** — the supplied glTF model (132 parts, 31 materials, 98,580 vertices) is parsed and merged into 31 draw calls, parked on the shoulder of the road at the spawn, parallel to the highway. It is solid, and **E** at the door takes you inside; **E** again steps out. The interior is a camera view inside the body; **L** toggles the lights.
+**The housecar** — the supplied glTF model (132 parts, 31 materials, 98,580 vertices) is parsed and merged into 31 draw calls, parked on the shoulder of the road at the spawn, parallel to the highway. It is solid, and **E** at the door takes you inside; **E** again steps out. **L** toggles the lights.
+
+**Driving** — aim at the cab end and press **DRIVE**. The RV is a real vehicle, not a sliding camera:
+
+- **Bicycle-model physics with slip angles.** Front and rear axles each generate lateral force from their own slip angle, clamped by a friction circle that follows the load transfer under braking and acceleration. That is what makes it understeer when you ask too much of the front and oversteer when you provoke the rear.
+- **Six-speed auto box and a torque curve.** The engine makes its torque between 1,500 and 2,700 rpm, the box shifts up near the redline and down when the revs fall, and the rev counter on the dash is driven by wheel speed through the current gear — not by a fake number.
+- **Handbrake.** **Space** locks the rear axle: rear grip drops to about 40 %, the rear steps out, and the body swings into a drift. Skid marks are laid under the rear wheels while it slides, and dust kicks up.
+- **Weight.** The body rolls into the turn and pitches under the throttle and the brakes, and each wheel travels on its own suspension so the RV articulates over the forest floor. Wheels steer, spin and lock with the physics.
+- **Collision.** The nose and the tail are both probed against the solid world, so you hit a tree with the front of the car and stop against it, and you cannot drive through a hut.
+- **Doors.** The driver's door swings open when you get in and shut when you pull away; the habitation door does the same for the living area.
+
+**Cameras while driving** — **C** cycles three: **Cockpit** (the driver's seat, the real dashboard and steering wheel in front of you), **Chase** (a spring-damped camera that lags behind the car and follows the direction of travel, with speed-driven field of view and a shake at speed), and **Cinematic** (high and wide, for watching it move). In the cockpit the mouse looks around the cabin and springs back to the road; the steering wheel turns with your input, the hands turn with the wheel, and the instrument cluster is lit and live. A rear-view mirror shows the road behind you.
+
+**The interior** — stepping inside puts you in the habitation area: floor, kitchen run, dinette, washroom and the bedroom are real geometry with real collision, so you walk around them instead of sliding through them. Warm ceiling lighting comes on with **L**, and the entry door stays open while you are in there.
 
 **Health and stamina** — bars in the HUD with a day clock. Stamina above 50 slowly restores health. After **8 game hours awake** the player starts to tire: **−10 % stamina and −5 % health per 12 game hours**, continuously, until sleep. One real second is one game minute, so 8 game hours is about 8 real minutes. Sleeping in a crafted bed restores both and resets the timer.
 
@@ -90,6 +106,7 @@ Open **`index.html`** in any modern browser. No build step, no server needed.
 ```
 index.html        the built game (three.js inlined) — this is what you play
 src/game3d.js     the game source
+src/drive.js      GTA-style vehicle: physics, cameras, cockpit, interior
 src/lod.js        impostor LOD + picture textures
 src/inv.js        solid world, inventory, distance system, footsteps
 src/build.py      concatenates three.js + game3d.js into index.html
