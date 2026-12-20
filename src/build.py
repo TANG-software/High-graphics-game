@@ -181,18 +181,21 @@ HEAD = """<!doctype html>
   #carBtn.dr{background:rgba(30,80,40,.72);border-color:#9fe0a8}
   #carBtn.in{background:rgba(80,60,20,.72);border-color:#e8d99f}
   @media (orientation:portrait){ #cross{display:none} }
-  #viewBtn{position:fixed;right:14px;top:346px;width:40px;height:40px;padding:0;font-size:11px;
-    display:flex;align-items:center;justify-content:center;cursor:pointer;color:#e8d99f;z-index:11;font-family:inherit;letter-spacing:.06em}
-  #driveUI{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:none;gap:10px;z-index:11;align-items:center}
+  #driveUI{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:none;gap:10px;z-index:11;align-items:center}
   #driveUI button{min-width:66px;height:52px;border-radius:12px;font-size:11px;font-weight:700;letter-spacing:.08em;
     font-family:inherit;color:#eaf0d8;background:rgba(16,22,14,.55);border:1px solid rgba(214,196,140,.45);cursor:pointer}
   #driveUI button:active{background:rgba(200,181,122,.55);color:#15200f}
   #dMode{background:rgba(30,80,40,.6);border-color:#9fe0a8;color:#d8ffdd}
   #dExit{background:rgba(90,30,30,.6);border-color:#e8a0a0;color:#ffd8d8}
   @media (orientation:portrait){ #cross{display:none} }
-  .vbtn{position:fixed;right:12px;top:12px;width:52px;height:52px;border-radius:50%;background:none;
-    border:2px solid rgba(255,255,255,.35);color:#f0ead0;font-size:12px;font-weight:700;font-family:inherit;
-    letter-spacing:.06em;cursor:pointer;z-index:11;text-shadow:0 1px 4px #000}
+  .vbtn{position:fixed;left:50%;top:6px;transform:translateX(-50%);width:58px;height:38px;border-radius:10px;
+    background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.42);color:#f6f0d6;font-size:12px;
+    font-weight:700;font-family:inherit;letter-spacing:.08em;cursor:pointer;z-index:12;text-shadow:0 1px 4px #000}
+  #tbtns{display:grid;grid-template-columns:repeat(3,58px);gap:9px;position:fixed;right:12px;bottom:14px;z-index:11}
+  #tbtns button{height:52px;border-radius:12px;background:rgba(0,0,0,.22);border:2px solid rgba(255,255,255,.35);
+    color:#f4eed6;font-size:11px;font-weight:700;font-family:inherit;letter-spacing:.06em;cursor:pointer;
+    text-shadow:0 1px 4px #000}
+  #tbtns button:active{background:rgba(200,181,122,.5);color:#15200f}
   #driveUI #dView{min-width:52px;height:52px;border-radius:50%;font-size:11px}
 </style>
 </head>
@@ -217,6 +220,14 @@ HEAD = """<!doctype html>
 
 
 <button id="viewBtn" class="vbtn" title="View">3P</button>
+
+<div id="tbtns">
+  <button id="tUse">USE</button>
+  <button id="tTake">TAKE</button>
+  <button id="craft2Btn">CRAFT</button>
+  <button id="tMap">MAP</button>
+  <button id="tInv">INV</button>
+</div>
 <div id="driveUI">
   <button id="dLeft">&#9664; STEER</button>
   <button id="dAccel">ACCEL</button>

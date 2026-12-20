@@ -2605,6 +2605,30 @@ canvas.addEventListener('wheel',e=>{
   camDistTarget=clamp(camDistTarget*Math.pow(1.0016,-e.deltaY),1.9,11);
 },{passive:false});
 
+const pinch={a:null,b:null,d0:0,z0:1};
+canvas.addEventListener('pointerdown',e=>{
+  if(pinch.a===null){pinch.a=e.pointerId;pinch.ax=e.clientX;pinch.ay=e.clientY;}
+  else if(pinch.b===null){pinch.b=e.pointerId;pinch.bx=e.clientX;pinch.by=e.clientY;
+    pinch.d0=Math.hypot(pinch.ax-pinch.bx,pinch.ay-pinch.by);pinch.z0=camDistTarget;}
+  return;
+},true);
+canvas.addEventListener('pointermove',e=>{
+  if(e.pointerId===pinch.a){pinch.ax=e.clientX;pinch.ay=e.clientY;}
+  if(e.pointerId===pinch.b){pinch.bx=e.clientX;pinch.by=e.clientY;}
+  if(pinch.a!==null&&pinch.b!==null){
+    const d=Math.hypot(pinch.ax-pinch.bx,pinch.ay-pinch.by);
+    if(pinch.d0>10) camDistTarget=clamp(pinch.z0*(pinch.d0/Math.max(10,d)),1.9,11);
+  }
+},true);
+canvas.addEventListener('pointerup',e=>{
+  if(e.pointerId===pinch.a)pinch.a=null;
+  if(e.pointerId===pinch.b)pinch.b=null;
+},true);
+canvas.addEventListener('pointercancel',e=>{
+  if(e.pointerId===pinch.a)pinch.a=null;
+  if(e.pointerId===pinch.b)pinch.b=null;
+},true);
+
 canvas.addEventListener('pointerdown',e=>{
   if(mapOpen||settingsOpen)return;
   canvas.setPointerCapture(e.pointerId);
@@ -3972,10 +3996,13 @@ function enterCar(mode){
   DRIVE.on=(mode==='drive');
   DRIVE.heading=CAR.root.rotation.y;
   DRIVE.speed=0;
+  DRIVE.snap=true;
   player3.root.visible=false;
   if(carBtnEl)carBtnEl.style.display='none';
   const du=document.getElementById('driveUI');
   if(du)du.style.display=(mode==='drive')?'flex':'none';
+  const tb2=document.getElementById('tbtns');
+  if(tb2)tb2.style.display=(mode==='drive')?'none':'grid';
   toast(mode==='drive'?'Driving · W/S throttle, A/D steer, E to step out'
                       :'Inside the housecar · sleep on the bed · E to step out');
 }
@@ -4357,7 +4384,18 @@ function update(dt){
       cp.x=clamp(cp.x,20,WORLD-20); cp.z=clamp(cp.z,20,WORLD-20);
       cp.y=groundH(cp.x,cp.z);
       CAR.root.rotation.y=DRIVE.heading;
+      /* body roll into the turn + pitch under accel/brake */
+      const roll=clamp(-st*Math.abs(DRIVE.speed)*0.010,-0.10,0.10);
+      const pitch=clamp(-th*0.035,-0.05,0.05);
+      CAR.root.rotation.z+=(roll-CAR.root.rotation.z)*Math.min(1,dt*6);
+      CAR.root.rotation.x+=(pitch-CAR.root.rotation.x)*Math.min(1,dt*6);
       player.x=cp.x; player.z=cp.z; player.y=cp.y;
+      /* wheel dust */
+      if(Math.abs(DRIVE.speed)>7&&Math.random()<0.5){
+        const side=(Math.random()<0.5?-1:1);
+        footPuff(cp.x-fw.x*3.2+Math.cos(DRIVE.heading)*side*1.3, cp.y+0.1,
+                 cp.z-fw.z*3.2-Math.sin(DRIVE.heading)*side*1.3, 0.5);
+      }
     }
     if(Math.abs(DRIVE.speed)>0.4) toast;
     /* chase camera */
@@ -4369,8 +4407,11 @@ function update(dt){
       camera.position.set(cp.x-fw2.x*16, cp.y+11, cp.z-fw2.z*16);
       camera.lookAt(cp.x+fw2.x*4, cp.y+1.2, cp.z+fw2.z*4);
     }else{
-      camera.position.set(cp.x-fw2.x*11, cp.y+5.2, cp.z-fw2.z*11);
-      camera.lookAt(cp.x+fw2.x*4, cp.y+1.8, cp.z+fw2.z*4);
+      const back=11.5;
+      camera.position.set(cp.x-fw2.x*back, cp.y+5.0, cp.z-fw2.z*back);
+      camera.lookAt(cp.x+fw2.x*2, cp.y+1.6, cp.z+fw2.z*2);
+      const fov=56+Math.min(10,Math.abs(DRIVE.speed)*0.5);
+      if(Math.abs(camera.fov-fov)>0.05){ camera.fov=fov; camera.updateProjectionMatrix(); }
     }
     sun.position.set(player.x-90,player.y+120,player.z-70);
     sun.target.position.set(player.x,player.y,player.z);
@@ -4387,6 +4428,9 @@ function update(dt){
   if(vitT>0.12){vitT=0;renderVitals();
     const du=document.getElementById('driveUI');
     if(du)du.style.display=DRIVE.on?'flex':'none';
+    const tb=document.getElementById('tbtns');
+    if(tb)tb.style.display=DRIVE.on?'none':'grid';
+
   }
     if(mapOpen)drawFullMap();
     drawMinimap();
